@@ -6,7 +6,7 @@
   <meta name="description" content="光影調色實驗室：上傳圖片自動分析色票，拖時間滑桿預覽清晨到夜晚不同光線下的顏色，登入後把原圖、調色後預覽圖與色票存進自己的帳號。">
   <title>光影調色實驗室｜圖片色票 × 時間光線預覽</title>
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
-  <link href="css/style.css?v=13" rel="stylesheet">
+  <link href="css/style.css?v=14" rel="stylesheet">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#171321">
   <meta name="mobile-web-app-capable" content="yes">
@@ -139,7 +139,7 @@
         </div>
 
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 reveal" id="myWorks">
-          <h3 class="h5 fw-bold mb-0">🗂️ 我的作品（資料庫）</h3>
+          <h3 class="h5 fw-bold mb-0">🗂️ 我的作品（VueJS 連結資料庫）</h3>
           <button class="btn btn-outline-primary btn-sm action-button" id="photoRefreshHistory" type="button">重新整理我的作品</button>
         </div>
         <div class="alert alert-info mt-3" id="photoHistoryMessage" role="status">登入後，你保存的原圖、調色後預覽圖與色票會出現在這裡，每個帳號只看得到自己的作品，點一下就能重新開啟。</div>
@@ -215,7 +215,7 @@
   <footer class="footer">
     <div class="container d-flex flex-wrap justify-content-between gap-3">
       <span>光影調色實驗室</span>
-      <span>HTML5・CSS3・JavaScript ES6+・Bootstrap 5・GSAP・ScrollTrigger・Express・MongoDB</span>
+      <span>HTML5・CSS3・JavaScript ES6+・VueJS・Bootstrap 5・GSAP・ScrollTrigger・Express・MongoDB</span>
     </div>
   </footer>
 
@@ -261,8 +261,10 @@
   <script src="vendor/bootstrap.bundle.min.js" defer></script>
   <script src="vendor/gsap.min.js" defer></script>
   <script src="vendor/ScrollTrigger.min.js" defer></script>
-  <script src="js/app.js?v=13" defer></script>
-  <script src="js/photo-lab.js?v=13" defer></script>
-  <script src="js/admin.js?v=13" defer></script>
+  <script src="vendor/vue.global.prod.js" defer></script>
+  <script src="js/vue-dynamic.js?v=14" defer></script>
+  <script src="js/app.js?v=14" defer></script>
+  <script src="js/photo-lab.js?v=14" defer></script>
+  <script src="js/admin.js?v=14" defer></script>
 </body>
 </html>

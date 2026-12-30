@@ -11,19 +11,21 @@
    - API 與登入資料一律走網路（network-only），絕不快取。
    改版時同步提高 CACHE_NAME 版本，並更新 index.html 裡 css/js 的 ?v= 版本號。 */
 
-const CACHE_NAME = 'palette-lab-shell-v13';
+const CACHE_NAME = 'palette-lab-shell-v14';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
-  '/css/style.css?v=13',
-  '/js/app.js?v=13',
-  '/js/photo-lab.js?v=13',
-  '/js/admin.js?v=13',
+  '/css/style.css?v=14',
+  '/js/app.js?v=14',
+  '/js/photo-lab.js?v=14',
+  '/js/admin.js?v=14',
+  '/js/vue-dynamic.js?v=14',
   '/manifest.webmanifest',
   '/vendor/bootstrap.min.css',
   '/vendor/bootstrap.bundle.min.js',
   '/vendor/gsap.min.js',
   '/vendor/ScrollTrigger.min.js',
+  '/vendor/vue.global.prod.js',
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

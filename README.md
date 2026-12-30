@@ -26,7 +26,8 @@
 | --- | --- |
 | 網頁結構 | HTML5（`public/index.html`） |
 | 網頁樣式 | CSS3（`public/css/style.css`，與 HTML 分開，無內嵌樣式） |
-| 網頁互動 | JavaScript ES6+（`public/js/app.js`、`public/js/photo-lab.js`，與 HTML 分開，無內嵌 JS、無 `onclick`，全部 `addEventListener`） |
+| 網頁互動 | JavaScript ES6+（`public/js/app.js`、`public/js/photo-lab.js`，與 HTML 分開，無內嵌 JS、無 `onclick`） |
+| 動態內容 | **VueJS 3.5.13**（本機載入 `public/vendor/vue.global.prod.js`，不用 CDN）：「我的作品」列表與色票列由 Vue app 渲染（`public/js/vue-dynamic.js`），作品資料經 RESTful API 連結伺服器端 MongoDB，重新開啟／刪除／保存後列表更新都走 Vue 資料流。用 render 函式而非模板編譯，維持 CSP `script-src 'self'` 不需 unsafe-eval |
 | 響應式設計 | Bootstrap 5.3.9（本機載入 `public/vendor/`，不用 CDN）與自訂 RWD 斷點 |
 | 動畫 | GSAP 3.15.1 與 ScrollTrigger 3.15.1（本機載入），進場／捲動／視差動畫，支援減少動態 |
 | 後端 | Node.js LTS + Express（`server.js`、`src/`） |
@@ -36,7 +37,7 @@
 | 設計工具 | FigCraft、Mango（介面規劃） |
 | 開發與版本控制 | VS Code、Git、GitHub |
 
-不使用 React／Vue／Next.js；所有按鈕皆有實際功能。
+動態內容使用 VueJS 連結伺服器端資料庫（老師基本要求）；不使用 React／Next.js。管理員介面為原生 JavaScript 渲染。所有按鈕皆有實際功能。`standalone.html` 單機版沒有資料庫，維持原生 JavaScript，不載入 VueJS。
 
 ## 攜帶版：一個資料夾帶著走（推薦，學校示範用）
 

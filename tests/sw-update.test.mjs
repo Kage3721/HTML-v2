@@ -133,6 +133,7 @@ const vendors = [
   'vendor/bootstrap.bundle.min.js',
   'vendor/gsap.min.js',
   'vendor/ScrollTrigger.min.js',
+  'vendor/vue.global.prod.js',
 ];
 for (const path of vendors) {
   assert.ok(indexHtml.includes(`"${path}"`), `HTML 使用相對路徑載入 ${path}`);
@@ -141,7 +142,20 @@ for (const path of vendors) {
   assert.ok(response?.ok, `離線時可從快取載入 ${path}`);
 }
 assert.doesNotMatch(indexHtml, /<(?:script|link)\b[^>]*(?:src|href)=["'](?:https?:)?\/\//i);
-console.log('✓ Bootstrap, GSAP and ScrollTrigger loaded locally and available offline');
+console.log('✓ Bootstrap, GSAP, ScrollTrigger and VueJS loaded locally and available offline');
+
+// VueJS 動態內容：本機 Vue、作品/色票走 Vue 資料流、無 inline 處理器
+const vueDynamic = readFileSync(new URL('../public/js/vue-dynamic.js', import.meta.url), 'utf8');
+const photoLabJs = readFileSync(new URL('../public/js/photo-lab.js', import.meta.url), 'utf8');
+assert.ok(indexHtml.includes('js/vue-dynamic.js?v=' + cacheVersion), 'HTML 載入同版本 vue-dynamic.js');
+assert.ok(swSource.includes('/vendor/vue.global.prod.js'), 'SW 預快取含本機 VueJS');
+assert.ok(vueDynamic.includes('createApp') && vueDynamic.includes('PaletteVue'), 'Vue app 與資料流介面存在');
+assert.ok(vueDynamic.includes('worksState.works.map'), '我的作品列表由 Vue 渲染');
+assert.ok(photoLabJs.includes("api('/api/photo-analyses')"), '作品資料經 API 連結伺服器端資料庫');
+assert.ok(photoLabJs.includes('window.PaletteVue.setWorks'), '保存/載入後列表更新走 Vue');
+assert.ok(photoLabJs.includes('window.PaletteVue.setPalette'), '色票渲染走 Vue');
+assert.ok(!/\son\w+=/.test(vueDynamic), 'vue-dynamic 無 inline 事件處理器');
+console.log('✓ VueJS dynamic content renders works and palette from database API');
 
 const offlineResponse = await fireFetch(new FakeRequest(`/js/app.js?v=${cacheVersion}`));
 assert.ok(offlineResponse, '離線時回退快取 JS');

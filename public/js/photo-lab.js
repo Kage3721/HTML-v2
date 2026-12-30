@@ -688,41 +688,48 @@ if (typeof document !== 'undefined') {
     ctx.putImageData(imageData, 0, 0);
   }
 
+  // 色票渲染走 VueJS（vue-dynamic.js）；Vue 未載入時退回原生渲染
   function renderPalette() {
+    if (!photoState.current) {
+      if (window.PaletteVue) window.PaletteVue.setPalette([], null);
+      return;
+    }
+    const items = photoState.current.palette.map((swatch) => ({
+      originalHex: swatch.hex,
+      ratio: swatch.ratio,
+      nowHex: PhotoLab.rgbToHex(
+        PhotoLab.transformColor(PhotoLab.hexToRgb(swatch.hex), photoState.sourcePosition, photoState.timePosition),
+      ),
+    }));
+    const copyHex = async (nowHex) => {
+      try {
+        await navigator.clipboard.writeText(nowHex.toUpperCase());
+        showToast(`已複製色碼 ${nowHex.toUpperCase()}`);
+      } catch {
+        showToast(`複製失敗，請手動複製 ${nowHex.toUpperCase()}`);
+      }
+    };
+    if (window.PaletteVue) {
+      window.PaletteVue.setPalette(items, copyHex);
+      return;
+    }
     const grid = $('photoPalette');
     grid.innerHTML = '';
-    if (!photoState.current) return;
-    photoState.current.palette.forEach((swatch) => {
-      const nowHex = PhotoLab.rgbToHex(
-        PhotoLab.transformColor(PhotoLab.hexToRgb(swatch.hex), photoState.sourcePosition, photoState.timePosition),
-      );
+    items.forEach((item) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'photo-swatch action-button';
       card.title = '點我複製目前光線下的色碼';
       const block = document.createElement('span');
       block.className = 'photo-swatch-block';
-      block.style.background = nowHex;
+      block.style.background = item.nowHex;
       const hex = document.createElement('strong');
-      hex.textContent = nowHex.toUpperCase();
+      hex.textContent = item.nowHex.toUpperCase();
       const meta = document.createElement('span');
       meta.className = 'photo-swatch-meta';
-      meta.textContent = `原色 ${swatch.hex.toUpperCase()}・佔 ${swatch.ratio}%`;
-      const bar = document.createElement('span');
-      bar.className = 'photo-swatch-bar';
-      const fill = document.createElement('span');
-      fill.style.width = `${Math.max(2, swatch.ratio)}%`;
-      fill.style.background = nowHex;
-      bar.appendChild(fill);
-      card.append(block, hex, meta, bar);
-      card.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(nowHex.toUpperCase());
-          showToast(`已複製色碼 ${nowHex.toUpperCase()}`);
-        } catch {
-          showToast(`複製失敗，請手動複製 ${nowHex.toUpperCase()}`);
-        }
-      });
+      meta.textContent = `原色 ${item.originalHex.toUpperCase()}・佔 ${item.ratio}%`;
+      card.append(block, hex, meta);
+      card.addEventListener('click', () => copyHex(item.nowHex));
       grid.appendChild(card);
     });
   }
@@ -827,111 +834,51 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  // 「我的作品」動態內容：VueJS 渲染伺服器端資料庫（MongoDB）回傳的作品
+  async function deleteWork(analysis) {
+    try {
+      if (!photoState.csrfToken) await api('/api/csrf-token');
+      await api(`/api/photo-analyses/${analysis.id}`, { method: 'DELETE' });
+      showToast('作品已刪除');
+      await loadHistory();
+    } catch (error) {
+      showToast(error.message);
+    }
+  }
+
+  function setWorksVue(works) {
+    if (window.PaletteVue) {
+      window.PaletteVue.setWorks(works, PhotoLab.TIME_LIGHTS, {
+        onOpen: reopenAnalysis,
+        onDelete: deleteWork,
+      });
+    }
+  }
+
   async function loadHistory() {
-    const list = $('photoHistoryList');
     const message = $('photoHistoryMessage');
     if (!photoState.user) {
-      list.innerHTML = '';
+      setWorksVue([]);
       message.textContent = '登入後，你保存的原圖、調色後預覽圖與色票會出現在這裡，每個帳號只看得到自己的作品。';
       message.classList.remove('d-none');
       return;
     }
     try {
       const data = await api('/api/photo-analyses');
-      list.innerHTML = '';
+      setWorksVue(data.analyses);
       if (data.analyses.length === 0) {
         message.textContent = '還沒有作品，上傳第一張圖片、調好時間光線後按「儲存到我的作品」試試。';
         message.classList.remove('d-none');
         return;
       }
       message.classList.add('d-none');
-      data.analyses.forEach((analysis) => list.appendChild(historyCard(analysis)));
     } catch (error) {
-      list.innerHTML = '';
+      setWorksVue([]);
       message.textContent = error.status === 503
         ? '資料庫目前未連接，「我的作品」暫時不能用；照片調色本身不受影響。'
         : `我的作品載入失敗：${error.message}`;
       message.classList.remove('d-none');
     }
-  }
-
-  function historyCard(analysis) {
-    const col = document.createElement('div');
-    col.className = 'col-md-6 col-xl-4';
-    const card = document.createElement('article');
-    card.className = 'card photo-history-card';
-    // 卡片同時顯示調色後預覽圖（主）與原圖縮圖（小），一眼看出弄出來的效果
-    const figures = document.createElement('div');
-    figures.className = 'photo-history-figures';
-    const previewFigure = document.createElement('figure');
-    previewFigure.className = 'photo-history-figure photo-history-figure-main';
-    const previewImg = document.createElement('img');
-    previewImg.src = analysis.previewThumbnail || analysis.thumbnail;
-    previewImg.alt = `調色後預覽圖：${analysis.imageName}`;
-    previewImg.className = 'photo-history-thumb';
-    const previewCaption = document.createElement('figcaption');
-    previewCaption.textContent = '調色後';
-    previewFigure.append(previewImg, previewCaption);
-    figures.appendChild(previewFigure);
-    if (analysis.thumbnail && analysis.previewThumbnail) {
-      const originalFigure = document.createElement('figure');
-      originalFigure.className = 'photo-history-figure';
-      const originalImg = document.createElement('img');
-      originalImg.src = analysis.thumbnail;
-      originalImg.alt = `原圖：${analysis.imageName}`;
-      originalImg.className = 'photo-history-thumb';
-      const originalCaption = document.createElement('figcaption');
-      originalCaption.textContent = '原圖';
-      originalFigure.append(originalImg, originalCaption);
-      figures.appendChild(originalFigure);
-    }
-    if (previewImg.src) card.appendChild(figures);
-    const strip = document.createElement('div');
-    strip.className = 'photo-history-strip';
-    analysis.palette.forEach((swatch) => {
-      const seg = document.createElement('span');
-      seg.style.background = swatch.hex;
-      seg.style.flexGrow = String(Math.max(1, swatch.ratio));
-      seg.title = `${swatch.hex.toUpperCase()}・${swatch.ratio}%`;
-      strip.appendChild(seg);
-    });
-    const body = document.createElement('div');
-    body.className = 'card-body';
-    const title = document.createElement('h3');
-    title.className = 'h6 fw-bold';
-    title.textContent = analysis.imageName;
-    const meta = document.createElement('p');
-    meta.className = 'small text-muted';
-    const when = new Date(analysis.createdAt);
-    const sourceName = PhotoLab.TIME_LIGHTS[analysis.sourceTimeIndex ?? 2].name;
-    const targetName = PhotoLab.TIME_LIGHTS[analysis.lastTimeIndex ?? 2].name;
-    meta.textContent = `${analysis.palette.length} 色・原圖${sourceName}→${targetName}・${analysis.imageWidth} × ${analysis.imageHeight}px・${when.toLocaleString('zh-TW')}`;
-    const actions = document.createElement('div');
-    actions.className = 'd-flex flex-wrap gap-2';
-    const openButton = document.createElement('button');
-    openButton.type = 'button';
-    openButton.className = 'btn btn-primary btn-sm action-button';
-    openButton.textContent = '重新開啟';
-    openButton.addEventListener('click', () => reopenAnalysis(analysis));
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.className = 'btn btn-outline-danger btn-sm action-button';
-    deleteButton.textContent = '刪除';
-    deleteButton.addEventListener('click', async () => {
-      try {
-        if (!photoState.csrfToken) await api('/api/csrf-token');
-        await api(`/api/photo-analyses/${analysis.id}`, { method: 'DELETE' });
-        showToast('作品已刪除');
-        await loadHistory();
-      } catch (error) {
-        showToast(error.message);
-      }
-    });
-    actions.append(openButton, deleteButton);
-    body.append(title, meta, actions);
-    card.append(strip, body);
-    col.appendChild(card);
-    return col;
   }
 
   async function reopenAnalysis(analysis) {
