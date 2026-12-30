@@ -1,0 +1,27 @@
+{
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "mongoose": "^9.0.1"
+  },
+  "description": "光影調色實驗室第二版：先判斷原圖光線，再相對轉換預覽清晨到夜晚，登入帳號保存作品。",
+  "devDependencies": {
+    "mongodb-memory-server": "^11.0.1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "server.js",
+  "name": "light-shadow-palette-lab",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node tests/api.test.mjs && node tests/sw-update.test.mjs"
+  },
+  "type": "commonjs",
+  "version": "4.0.1"
+}

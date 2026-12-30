@@ -1,0 +1,15 @@
+node_modules/
+.env
+*.zip
+*.tar
+*.tar.gz
+dist/
+build/
+coverage/
+npm-debug.log*
+.DS_Store
+tools/
+data/db/
+data/log/
+data/mongod.port
+*.download

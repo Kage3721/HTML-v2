@@ -1,0 +1,26 @@
+# Render Blueprint：光影調色實驗室（第二版）雲端部署設定
+# 在 Render 建立 Web Service 連接本 GitHub 專案後，Render 會讀這份設定自動部署。
+# 資料庫使用 MongoDB Atlas 免費叢集，連線字串只放在 Render 環境變數，
+# 不要寫進程式碼、不要貼在聊天裡。
+services:
+  - type: web
+    name: light-palette-lab-v2
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # MongoDB Atlas 連線字串（mongodb+srv://...），在 Render 後台手動填入
+      - key: MONGODB_URI
+        sync: false
+      # Session 簽章密鑰，由 Render 自動產生一組長隨機字串
+      - key: SESSION_SECRET
+        generateValue: true
+# 注意事項（free plan）：
+# - 閒置約 15 分鐘會休眠，下一個訪客開啟時需要約 30–60 秒喚醒，屬正常現象；
+#   示範前先自己開一次網站喚醒。
+# - 免費方案沒有持久硬碟，所以資料庫一定要用 Atlas，不能用本機 data 資料夾。
+# - PORT 由 Render 自動注入，程式已讀取 process.env.PORT，不需另外設定。

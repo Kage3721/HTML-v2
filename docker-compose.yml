@@ -1,0 +1,42 @@
+# 光影調色實驗室 — Docker 一鍵啟動
+# 使用方式：在專案資料夾執行 docker compose up --build
+# 之後開啟 http://localhost:3000
+services:
+  app:
+    build: .
+    container_name: light-shadow-palette-lab-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # app 容器透過 compose 內部網路連到 mongo 服務，不需要另外安裝 MongoDB
+      MONGODB_URI: mongodb://mongo:27017/light_shadow_palette_lab
+      # ⚠️ 正式使用或分享給別人前，請先改掉這個預設值：
+      # 在本檔案旁邊建立 .env，寫入 SESSION_SECRET=一串至少32字元的隨機字串
+      SESSION_SECRET: ${SESSION_SECRET:-change-this-secret-before-sharing}
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:7
+    container_name: light-shadow-palette-lab-mongo
+    restart: unless-stopped
+    # 只綁本機 127.0.0.1，方便用 MongoDB Compass 除錯，不對外開放
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      # 資料保存在 Docker volume，docker compose down 後仍保留
+      # 注意：docker compose down -v 會把資料一起刪除
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  mongo-data:

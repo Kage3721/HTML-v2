@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="光影調色實驗室：上傳圖片自動分析色票，拖時間滑桿預覽清晨到夜晚不同光線下的顏色，登入後把原圖、調色後預覽圖與色票存進自己的帳號。">
+  <title>光影調色實驗室｜圖片色票 × 時間光線預覽</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="css/style.css?v=13" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#171321">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="光影調色">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+  <nav class="navbar navbar-dark fixed-top glass-nav">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="#top">🎨 光影調色實驗室</a>
+      <button class="navbar-toggler" type="button" aria-controls="mainNav" aria-expanded="false" aria-label="開啟導覽選單">
+        <span class="navbar-toggler-icon" aria-hidden="true">☰</span>
+      </button>
+      <div class="navbar-collapse" id="mainNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+          <li class="nav-item"><a class="nav-link" href="#photoLab">照片調色</a></li>
+          <li class="nav-item"><a class="nav-link" href="#myWorks">我的作品</a></li>
+          <li class="nav-item d-none" id="adminNavItem"><a class="nav-link" href="#adminPanel">🛡️ 管理員</a></li>
+          <li class="nav-item"><button class="btn btn-outline-info btn-sm d-none" id="installButton" type="button">📲 安裝到主畫面</button></li>
+          <li class="nav-item"><button class="btn btn-outline-light btn-sm" id="motionToggle" type="button">減少動態：關</button></li>
+          <li class="nav-item"><span class="navbar-text d-none" id="currentUser"></span></li>
+          <li class="nav-item"><button class="btn btn-light btn-sm fw-bold" id="authButton" type="button">登入／註冊</button></li>
+          <li class="nav-item"><button class="btn btn-outline-warning btn-sm d-none" id="logoutButton" type="button">登出</button></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="alert alert-info db-notice d-none" id="dbNotice" role="status">
+    <div>
+      <strong>調色工具可正常使用。</strong>
+      登入與保存作品需要資料庫，目前尚未連接，所以那兩項暫時不能用。
+      攜帶版請用 <code>start-website.bat</code> 啟動，它會自動啟動資料夾內的 MongoDB；若仍未連接，請關閉後重新雙擊啟動。
+    </div>
+    <button class="btn btn-sm btn-outline-primary action-button" id="dbNoticeDismiss" type="button">知道了，先用照片調色</button>
+  </div>
+
+  <header class="hero hero-compact" id="top">
+    <div class="parallax-layer layer-one" aria-hidden="true"></div>
+    <div class="parallax-layer layer-two" aria-hidden="true"></div>
+    <div class="parallax-layer layer-three" aria-hidden="true"></div>
+    <div class="container hero-content">
+      <p class="eyebrow hero-animate">LIGHT &amp; SHADOW PALETTE LAB</p>
+      <h1 class="display-5 fw-black hero-animate">上傳一張圖，<span class="gradient-text">看它的顏色在一天的光線裡怎麼變</span></h1>
+      <p class="lead hero-animate mb-0">自動分析圖片的主要色票，再拖時間滑桿：清晨、早晨、中午、午後、夕陽、夜晚，圖片和色票即時換上那個時間的光。登入後，原圖、調色後預覽圖和色票會存進你的帳號，之後隨時重新開啟。</p>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ 核心功能：圖片色票分析 × 時間光線預覽 ============ -->
+    <section class="section-pad photo-lab-section" id="photoLab">
+      <div class="container">
+        <div class="section-heading reveal">
+          <p class="eyebrow">PHOTO PALETTE × TIME OF DAY</p>
+          <h2>🖼️ 圖片色票分析 × 時間光線預覽</h2>
+          <p>上傳一張圖，系統自動分析出 5–8 個主要顏色與比例；拖下面的時間滑桿，圖片和色票會同步換成清晨到夜晚的光線。登入後，每次分析的原圖縮圖、目前時間的調色後預覽圖與色票都會存進你的帳號，可從「我的作品」重新開啟。</p>
+        </div>
+
+        <div class="card lab-card reveal">
+          <div class="card-body">
+            <div class="photo-drop action-button" id="photoDrop" role="button" tabindex="0" aria-label="上傳圖片：點擊選擇檔案，或把圖片拖放到這裡">
+              <span class="photo-drop-icon" aria-hidden="true">📤</span>
+              <strong>點擊上傳圖片，或把圖片拖放到這裡</strong>
+              <span class="small text-muted">支援 JPG、PNG、WebP，10 MB 以內。分析在你的瀏覽器本機運算，原圖不會上傳到外部服務。</span>
+            </div>
+            <input class="d-none" id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+            <div class="d-flex flex-wrap gap-2 mt-3">
+              <button class="btn btn-outline-primary action-button" id="photoSampleButton" type="button">🌄 沒帶圖？用範例風景圖試試</button>
+            </div>
+            <div class="alert alert-danger mt-3 mb-0 d-none" id="photoError" role="alert"></div>
+
+            <div class="d-none" id="photoWorkspace">
+              <p class="small text-muted mt-4 mb-2" id="photoFileInfo" role="status"></p>
+              <div class="row g-3">
+                <figure class="col-md-6 photo-figure">
+                  <img class="photo-img" id="photoOriginal" alt="原圖">
+                  <figcaption>原圖</figcaption>
+                </figure>
+                <figure class="col-md-6 photo-figure">
+                  <canvas class="photo-img" id="photoPreview" aria-label="時間光線預覽圖"></canvas>
+                  <figcaption id="photoPreviewLabel">預覽：中午光線下</figcaption>
+                </figure>
+              </div>
+
+              <div class="photo-source-box mt-4">
+                <p class="fw-bold mb-1">📸 原圖光線判斷（第二版）</p>
+                <p class="small text-muted mb-2" id="photoSourceInfo" role="status">上傳照片後會先判斷原圖大概是什麼時間的光線，再讓你調到想要的時間。</p>
+                <div class="photo-time-ticks" role="group" aria-label="修正原圖光線時間">
+                  <button class="photo-source-tick action-button" type="button" aria-pressed="false">🌅 清晨</button>
+                  <button class="photo-source-tick action-button" type="button" aria-pressed="false">🌤️ 早晨</button>
+                  <button class="photo-source-tick action-button" type="button" aria-pressed="false">☀️ 中午</button>
+                  <button class="photo-source-tick action-button" type="button" aria-pressed="false">🌤️ 午後</button>
+                  <button class="photo-source-tick action-button" type="button" aria-pressed="false">🌇 夕陽</button>
+                  <button class="photo-source-tick action-button" type="button" aria-pressed="false">🌙 夜晚</button>
+                </div>
+              </div>
+
+              <div class="photo-time-box mt-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+                  <label class="form-label fw-bold mb-0" for="photoTimeRange">🕐 想調到的時間光線 <span id="photoTimeName">中午 12:00</span></label>
+                  <span class="small text-muted" id="photoTimeDesc">正午白光，最接近圖片原本的顏色。</span>
+                </div>
+                <input class="form-range big-range photo-time-range" id="photoTimeRange" type="range" min="0" max="5" step="0.01" value="2" aria-label="時間光線滑桿：清晨到夜晚">
+                <div class="photo-time-ticks" role="group" aria-label="快速跳到某個時間">
+                  <button class="photo-time-tick action-button" type="button" aria-pressed="false">🌅 清晨</button>
+                  <button class="photo-time-tick action-button" type="button" aria-pressed="false">🌤️ 早晨</button>
+                  <button class="photo-time-tick action-button active" type="button" aria-pressed="true">☀️ 中午</button>
+                  <button class="photo-time-tick action-button" type="button" aria-pressed="false">🌤️ 午後</button>
+                  <button class="photo-time-tick action-button" type="button" aria-pressed="false">🌇 夕陽</button>
+                  <button class="photo-time-tick action-button" type="button" aria-pressed="false">🌙 夜晚</button>
+                </div>
+              </div>
+
+              <h3 class="h6 fw-bold mt-4">主要色票（點色票複製目前光線下的色碼）</h3>
+              <div class="photo-palette" id="photoPalette"></div>
+              <p class="small text-muted mt-2 mb-0">分析方法：瀏覽器用 Canvas 取樣圖片像素，再以中位切分（median cut）分群演算法找出主要顏色與佔比；第二版先判斷原圖光線（EXIF 拍攝時間優先，否則用影像色溫與亮度推估），預覽用「原圖 ÷ 原圖光線 × 目標光線」相對轉換：黃昏照片調黃昏幾乎不變、調中午會扣掉橘光。判斷的是光線顏色推估，相機自動白平衡會削弱色偏，還原是光線模型近似，不是 AI 預測真實結果。</p>
+
+              <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                <button class="btn btn-success action-button" id="photoSaveWork" type="button">💾 儲存到我的作品</button>
+                <button class="btn btn-primary action-button" id="photoDownloadPreview" type="button">🖼️ 下載目前預覽圖 PNG</button>
+                <button class="btn btn-outline-primary action-button" id="photoCopyCss" type="button">複製目前色票 CSS 變數</button>
+                <button class="btn btn-outline-dark action-button d-none" id="photoLoginButton" type="button">登入並存入資料庫</button>
+              </div>
+              <p class="small mt-2 mb-0" id="photoSaveStatus" role="status"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 reveal" id="myWorks">
+          <h3 class="h5 fw-bold mb-0">🗂️ 我的作品（資料庫）</h3>
+          <button class="btn btn-outline-primary btn-sm action-button" id="photoRefreshHistory" type="button">重新整理我的作品</button>
+        </div>
+        <div class="alert alert-info mt-3" id="photoHistoryMessage" role="status">登入後，你保存的原圖、調色後預覽圖與色票會出現在這裡，每個帳號只看得到自己的作品，點一下就能重新開啟。</div>
+        <div class="row g-4 mt-1" id="photoHistoryList"></div>
+      </div>
+    </section>
+
+
+    <!-- ============ 管理員：中文資料庫管理介面（只有管理員帳號看得到） ============ -->
+    <section class="section-pad d-none" id="adminPanel">
+      <div class="container">
+        <div class="section-heading reveal">
+          <p class="eyebrow">ADMIN · 中文資料庫管理</p>
+          <h2>🛡️ 管理員（中文資料庫管理介面）</h2>
+          <p>這裡就是這個網站的資料庫管理介面，不用再裝英文的 MongoDB 工具。帳號和作品都存在資料夾內的資料庫裡，你在這裡就能看、搜尋和刪除，就像 XAMPP 的 phpMyAdmin，只是它只管這個網站、而且是中文的。</p>
+          <p class="small text-muted">密碼只儲存加密過的雜湊（bcrypt），管理員也看不到任何人的原密碼，這是安全設計；有人忘記密碼時，刪除他的帳號讓他重新註冊即可。</p>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-4">
+            <div class="card lab-card text-center h-100"><div class="card-body">
+              <div class="admin-stat-number" id="adminStatUsers">–</div>
+              <div class="small text-muted">帳號總數</div>
+            </div></div>
+          </div>
+          <div class="col-4">
+            <div class="card lab-card text-center h-100"><div class="card-body">
+              <div class="admin-stat-number" id="adminStatWorks">–</div>
+              <div class="small text-muted">作品總數</div>
+            </div></div>
+          </div>
+          <div class="col-4">
+            <div class="card lab-card text-center h-100"><div class="card-body">
+              <div class="admin-stat-number" id="adminStatDb">–</div>
+              <div class="small text-muted">資料庫狀態</div>
+            </div></div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button class="btn btn-outline-primary action-button" id="adminRefresh" type="button">🔄 重新整理管理資料</button>
+        </div>
+        <div class="alert alert-info d-none" id="adminMessage" role="status"></div>
+
+        <h3 class="h5 fw-bold mt-4">👥 帳號管理（帳號資料表 users）</h3>
+        <p class="small text-muted">所有註冊過的帳號都在這裡。刪除帳號會連同他的全部作品一起刪除，刪掉就找不回來，所以會請你確認兩次。</p>
+        <div class="mb-3">
+          <label class="form-label" for="adminUserSearch">搜尋帳號</label>
+          <input class="form-control" id="adminUserSearch" type="search" placeholder="輸入使用者名稱的一部分">
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle admin-table">
+            <thead>
+              <tr><th>使用者名稱</th><th>身分</th><th>註冊時間</th><th>作品數</th><th>操作</th></tr>
+            </thead>
+            <tbody id="adminUserList"></tbody>
+          </table>
+        </div>
+        <p class="small text-muted" id="adminUserCount"></p>
+
+        <h3 class="h5 fw-bold mt-4">🖼️ 作品管理（作品資料表 photoanalyses）</h3>
+        <p class="small text-muted">所有帳號保存的作品都在這裡，可以看到調色後的成品圖、原圖、屬於誰、在哪個時間光線下保存的。</p>
+        <div class="mb-3">
+          <label class="form-label" for="adminWorkSearch">搜尋作品</label>
+          <input class="form-control" id="adminWorkSearch" type="search" placeholder="輸入圖片名稱或擁有者名稱">
+        </div>
+        <div class="row g-4 mt-1" id="adminWorkList"></div>
+        <p class="small text-muted mt-2" id="adminWorkCount"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container d-flex flex-wrap justify-content-between gap-3">
+      <span>光影調色實驗室</span>
+      <span>HTML5・CSS3・JavaScript ES6+・Bootstrap 5・GSAP・ScrollTrigger・Express・MongoDB</span>
+    </div>
+  </footer>
+
+  <dialog class="auth-dialog" id="authModal" aria-labelledby="authModalTitle">
+    <div class="auth-panel">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="authModalTitle">會員登入／註冊</h2>
+          <button type="button" class="btn-close" id="closeAuth" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body">
+          <ul class="nav nav-pills mb-3" id="authTabs">
+            <li class="nav-item"><button class="nav-link active" id="loginTab" type="button">登入</button></li>
+            <li class="nav-item"><button class="nav-link" id="registerTab" type="button">註冊</button></li>
+          </ul>
+          <form id="authForm" novalidate>
+            <div class="mb-3" id="usernameField">
+              <label class="form-label" for="authUsername">使用者名稱</label>
+              <input class="form-control" id="authUsername" type="text" autocomplete="username" maxlength="40">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="authPassword">密碼</label>
+              <input class="form-control" id="authPassword" type="password" autocomplete="current-password" minlength="8" required>
+              <div class="form-text">至少 8 個字元，後端只儲存 bcrypt 雜湊。</div>
+            </div>
+            <div class="alert alert-danger d-none" id="authError" role="alert"></div>
+            <button class="btn btn-primary w-100 action-button" id="authSubmit" type="submit">登入</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-container app-toast-container position-fixed bottom-0 end-0 p-3">
+    <div class="toast d-none align-items-center text-bg-dark border-0" id="appToast" role="status" aria-live="polite" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body" id="toastBody">完成</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" id="closeToast" aria-label="關閉通知"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.min.js" defer></script>
+  <script src="vendor/gsap.min.js" defer></script>
+  <script src="vendor/ScrollTrigger.min.js" defer></script>
+  <script src="js/app.js?v=13" defer></script>
+  <script src="js/photo-lab.js?v=13" defer></script>
+  <script src="js/admin.js?v=13" defer></script>
+</body>
+</html>

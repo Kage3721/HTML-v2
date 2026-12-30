@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光影調色實驗室｜照片調色單機版（第二版）</title>
+<meta name="description" content="第二版：先推估原圖光線，再相對轉換預覽清晨到夜晚的光線，並分析色票。單一檔案、離線可開。">
+<style>
+  :root{
+    --ink:#171321; --muted:#655f73; --paper:#f7f4ef; --card:#ffffff;
+    --violet:#7c3aed; --violet-dark:#5b21b6; --amber:#f59e0b; --line:#e5ded2;
+    --radius:1.25rem;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    color:var(--ink);background:var(--paper);line-height:1.6}
+  header{background:linear-gradient(135deg,#2b1b4d,#7c3aed 60%,#f59e0b);color:#fff;
+    padding:2.2rem 1.25rem 1.8rem;text-align:center}
+  header h1{margin:0 0 .4rem;font-size:clamp(1.6rem,5vw,2.4rem)}
+  header p{margin:0;opacity:.92}
+  .badge{display:inline-block;margin-top:.9rem;background:rgba(255,255,255,.18);
+    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:.25rem .9rem;font-size:.9rem}
+  main{max-width:960px;margin:0 auto;padding:1.25rem 1rem 3rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:1.25rem;margin-bottom:1.25rem;box-shadow:0 6px 24px rgba(23,19,33,.06)}
+  .note{border-left:5px solid var(--amber);background:#fff8ea}
+  .drop{border:2px dashed #c9b8f5;border-radius:var(--radius);padding:2rem 1rem;text-align:center;
+    cursor:pointer;background:#faf7ff;transition:background .15s,border-color .15s}
+  .drop:hover,.drop:focus-visible{border-color:var(--violet);background:#f1eaff;outline:none}
+  .drop.dragging{border-color:var(--violet);background:#e9defc}
+  .drop .big{font-size:1.15rem;font-weight:700}
+  .drop .small{color:var(--muted);font-size:.92rem}
+  .row{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
+  button{font:inherit;cursor:pointer;border-radius:.8rem;border:1px solid var(--violet);
+    padding:.65rem 1.2rem;background:#fff;color:var(--violet-dark);font-weight:700;min-height:48px}
+  button:hover{background:#f1eaff}
+  button.primary{background:var(--violet);color:#fff}
+  button.primary:hover{background:var(--violet-dark)}
+  .error{display:none;background:#fdecec;border:1px solid #f5b5b5;color:#8c1d1d;
+    border-radius:.8rem;padding:.7rem 1rem;margin-top:1rem}
+  .error.show{display:block}
+  .file-info{color:var(--muted);margin:.25rem 0 1rem}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  figure{margin:0}
+  figure img,figure canvas{width:100%;height:auto;display:block;border-radius:.9rem;border:1px solid var(--line)}
+  figcaption{font-weight:700;margin-top:.45rem}
+  .time-head{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:baseline;margin:1.4rem 0 .4rem}
+  .time-head .name{font-size:1.2rem;font-weight:800}
+  .time-head .desc{color:var(--muted)}
+  input[type=range]{width:100%;accent-color:var(--violet);height:2rem}
+  .ticks{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem;margin-top:.2rem}
+  .ticks button{padding:.5rem .1rem;font-size:.92rem;border-color:var(--line);color:var(--ink)}
+  .ticks button.active{background:var(--violet);border-color:var(--violet);color:#fff}
+  .palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.8rem;margin-top:1rem}
+  .swatch{text-align:left;padding:0;overflow:hidden;border-color:var(--line);color:var(--ink);
+    display:flex;flex-direction:column;gap:.15rem;background:#fff}
+  .swatch .block{height:56px;display:block}
+  .swatch .hex{font-weight:800;padding:.45rem .7rem 0;font-size:1.02rem}
+  .swatch .meta{color:var(--muted);font-size:.86rem;padding:0 .7rem}
+  .swatch .bar{height:6px;background:#efe9dd;margin:.45rem .7rem .7rem;border-radius:99px;overflow:hidden}
+  .swatch .bar span{display:block;height:100%}
+  .source-box{border:1px solid #e9d8a6;background:#fffaf0;border-radius:1rem;
+    padding:1rem;margin-top:1.25rem}
+  .source-estimate{margin:0;font-size:1.08rem;font-weight:800}
+  .source-detail{margin:.35rem 0 0;color:var(--muted);font-size:.93rem}
+  .source-fix-label{margin:.9rem 0 .45rem;font-weight:700}
+  .source-ticks button.active{background:var(--amber);border-color:var(--amber);color:#3a2a00}
+  .how{color:var(--muted);font-size:.95rem}
+  footer{text-align:center;color:var(--muted);padding:0 1rem 2.5rem;font-size:.92rem}
+  .toast{position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;border-radius:999px;padding:.6rem 1.3rem;opacity:0;
+    pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;text-align:center;z-index:9}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  @media (max-width:640px){
+    .compare{grid-template-columns:1fr}
+    .ticks button{font-size:.82rem}
+    .row button{flex:1}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>光影調色實驗室</h1>
+  <p>上傳照片 → 先推估原圖光線 → 拖時間滑桿，換成另一時間的光線看</p>
+  <span class="badge">第二版單機版：雙擊就能開，不用安裝、不用網路</span>
+</header>
+
+<main>
+  <section class="card note" aria-label="單機版說明">
+    <strong>這是第二版單機版。</strong>第一版假設原圖是中午白光、直接套上目標光線；
+    第二版改成<strong>相對轉換</strong>：先推估原圖是在什麼光線下拍的，把原圖光線除掉、
+    還原成接近中性的顏色，再乘上你選的目標光線。所以黃昏拍的照片轉中午會去橘、
+    中午拍的轉夕陽會變暖，目標時間和原圖相同時預覽幾乎等於原圖。
+    照片調色、色票分析、光線推估、下載預覽圖都能離線使用，
+    分析全部在這台裝置的瀏覽器裡運算，圖片不會上傳到任何地方。
+    單機版<strong>沒有帳號與資料庫保存</strong>；想把作品存進自己的帳號、之後重新開啟，請用完整版網站。
+  </section>
+
+  <section class="card" aria-label="照片調色">
+    <div class="drop" id="photoDrop" role="button" tabindex="0"
+         aria-label="上傳圖片：點擊選擇檔案，或把圖片拖放到這裡">
+      <div class="big">📷 點擊上傳圖片，或把圖片拖到這裡</div>
+      <div class="small">JPG／PNG／WebP，10 MB 以內</div>
+    </div>
+    <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+    <div class="row">
+      <button type="button" id="photoSampleButton">🌄 沒帶圖？用範例風景圖試試</button>
+      <button type="button" class="primary" id="photoDownloadPreview">⬇️ 下載目前預覽圖 PNG</button>
+    </div>
+    <div class="error" id="photoError" role="alert"></div>
+
+    <div id="photoWorkspace" hidden>
+      <p class="file-info" id="photoFileInfo"></p>
+      <div class="compare">
+        <figure>
+          <img id="photoOriginal" alt="原圖">
+          <figcaption>原圖</figcaption>
+        </figure>
+        <figure>
+          <canvas id="photoPreview" aria-label="時間光線預覽圖"></canvas>
+          <figcaption id="photoPreviewLabel">預覽：換成目標光線後</figcaption>
+        </figure>
+      </div>
+
+      <div class="source-box" id="photoSourceBox">
+        <p class="source-estimate" id="photoSourceEstimate">推估原圖光線：分析中…</p>
+        <p class="source-detail" id="photoSourceDetail"></p>
+        <p class="source-fix-label">推估不準？點選原圖實際拍攝的時段修正，預覽會立即重算：</p>
+        <div class="ticks source-ticks" id="photoSourceTicks"></div>
+      </div>
+
+      <div class="time-head">
+        <span class="name">🕐 目標光線：<span id="photoTimeName">中午 12:00</span></span>
+        <span class="desc" id="photoTimeDesc">正午白光，顏色最中性。</span>
+      </div>
+      <input type="range" id="photoTimeRange" min="0" max="5" step="0.01" value="2"
+             aria-label="目標光線滑桿：想換成的時間，清晨到夜晚">
+      <div class="ticks" id="photoTimeTicks"></div>
+
+      <h2 style="margin:1.4rem 0 0;font-size:1.15rem">分析色票（點色票複製換成目標光線後的色碼）</h2>
+      <div class="palette" id="photoPalette"></div>
+    </div>
+  </section>
+
+  <section class="card how" aria-label="怎麼算的">
+    <strong style="color:var(--ink)">怎麼算的（第二版）：</strong>
+    不串接外部 AI 服務，全部在本機運算。色票先用 Canvas 把圖片縮小取樣
+    （最多約 2 萬個像素、略過透明像素），再用「中位切分（median cut）」分群演算法
+    找出 5–8 個主要顏色與佔比。
+    <br><strong style="color:var(--ink)">原圖光線推估：</strong>
+    JPEG 照片先讀 EXIF 的拍攝時間（DateTimeOriginal），依時間對應到清晨／早晨／中午／午後／夕陽／夜晚；
+    沒有 EXIF 時，改用影像統計——整體平均色的藍橘比與亮度、上方區域（多半是天空）的平均色——
+    和六種光線模型逐一比對，挑最接近的一種，並依「贏第二名多少」給信心程度。
+    <br><strong style="color:var(--ink)">相對轉換：</strong>
+    每個顏色先扣掉原圖的環境色、除以原圖光線的增益，還原成接近中性的顏色，
+    再乘上目標光線的增益、加上目標的環境色（增益比值以 0.85 次方緩和，減少爆色與死黑）。
+    因此目標時間等於原圖時間時，預覽幾乎就是原圖；黃昏轉中午會去橘，中午轉夕陽會變暖。
+    <br><strong style="color:var(--ink)">要老實說的限制：</strong>
+    這是光線模型的近似模擬，<strong>不是 AI 預測</strong>「在那個時間重拍會長什麼樣」。
+    EXIF 時間可能是錯的（相機時鐘沒校正、跨時區、室內拍攝）；用影像統計推估時，
+    場景本身的顏色（藍天、綠地、紅牆）會干擾判斷，而且相機的自動白平衡早就把色溫
+    往中性拉了一截，原本的暖橘或冷藍在照片裡已經變淡，推估和轉換都會因此偏保守。
+    推估不準時，用上面的六個按鈕手動修正原圖時段即可。
+  </section>
+</main>
+
+<footer>光影調色實驗室・照片調色單機版第二版（離線可用，無帳號、無資料庫）</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* 光影調色實驗室第二版（單機版）：原圖光線推估 × 相對轉換 × 色票分析
+   1. 推估原圖光線：JPEG 先讀 EXIF DateTimeOriginal；無 EXIF 用影像統計
+      （整體平均色藍橘比、亮度、上方區域平均色）與六種光線模型比對。
+   2. 相對轉換：neutral = (v - ambient_source*mix_source) / gain_source
+                out     = neutral * gain_target + ambient_target*mix_target
+      其中 gain = (light/255)*intensity、mix = (1-intensity)*0.18；
+      gain 比值以 0.85 次方緩和，避免爆色。來源=目標時 out 恰等於 v。
+   3. 色票：Canvas 縮小取樣（最多約 2 萬像素，略過透明像素），
+      中位切分（median cut）分群，直到 8 群；每群平均色 = 色票顏色，
+      該群像素數 / 總像素 = 佔比。色票與圖片用同一套相對轉換。
+   這是光線模型近似，不是 AI 預測；相機自動白平衡會讓推估偏保守。 */
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+
+const TIME_LIGHTS = [
+  { key: 'dawn', name: '清晨', clock: '05:30', minutes: 330, light: '#ffb59a', intensity: 0.62, ambient: '#5a6a9a', desc: '天剛亮的粉橘微光，整體偏柔、陰影帶藍。' },
+  { key: 'morning', name: '早晨', clock: '08:00', minutes: 480, light: '#ffe3b3', intensity: 0.92, ambient: '#8a9ab5', desc: '溫暖的晨光，顏色鮮明帶一點金黃。' },
+  { key: 'noon', name: '中午', clock: '12:00', minutes: 720, light: '#ffffff', intensity: 1, ambient: '#9aa3b0', desc: '正午白光，顏色最中性。' },
+  { key: 'afternoon', name: '午後', clock: '15:30', minutes: 930, light: '#ffe9c4', intensity: 0.98, ambient: '#93a0ae', desc: '午後陽光略帶暖意，對比柔和。' },
+  { key: 'sunset', name: '夕陽', clock: '17:45', minutes: 1065, light: '#ff8f3c', intensity: 0.88, ambient: '#5f5a8c', desc: '夕陽橘紅光罩滿畫面，陰影偏紫藍。' },
+  { key: 'night', name: '夜晚', clock: '20:30', minutes: 1230, light: '#93a7e8', intensity: 0.38, ambient: '#232840', desc: '月光與夜色，整體變暗並偏冷藍。' },
+];
+
+const $ = (id) => document.getElementById(id);
+const clamp255 = (v) => Math.max(0, Math.min(255, Math.round(v)));
+
+function hexToRgb(hex) {
+  const h = String(hex).replace('#', '');
+  return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+}
+function rgbToHex(rgb) {
+  return '#' + [rgb.r, rgb.g, rgb.b].map((v) => clamp255(v).toString(16).padStart(2, '0')).join('');
+}
+function mixRgb(a, b, t) {
+  return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
+}
+function lightAt(position) {
+  const pos = Math.max(0, Math.min(TIME_LIGHTS.length - 1, Number(position) || 0));
+  const lower = Math.floor(pos);
+  const upper = Math.min(TIME_LIGHTS.length - 1, lower + 1);
+  const t = pos - lower;
+  const a = TIME_LIGHTS[lower];
+  const b = TIME_LIGHTS[upper];
+  const minutes = Math.round(a.minutes + (b.minutes - a.minutes) * t);
+  const clock = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+  return {
+    index: Math.round(pos),
+    name: TIME_LIGHTS[Math.round(pos)].name,
+    clock,
+    desc: TIME_LIGHTS[Math.round(pos)].desc,
+    light: mixRgb(hexToRgb(a.light), hexToRgb(b.light), t),
+    ambient: mixRgb(hexToRgb(a.ambient), hexToRgb(b.ambient), t),
+    intensity: a.intensity + (b.intensity - a.intensity) * t,
+  };
+}
+function lightParams(position) {
+  const { light, ambient, intensity } = lightAt(position);
+  return {
+    light,
+    ambient,
+    intensity,
+    mix: (1 - intensity) * 0.18,
+    gain: {
+      r: (light.r / 255) * intensity,
+      g: (light.g / 255) * intensity,
+      b: (light.b / 255) * intensity,
+    },
+  };
+}
+/* 相對轉換單一通道：先除掉來源光線還原中性色，再乘上目標光線。
+   gain 比值以 0.85 次方緩和（來源=目標時比值為 1，結果恰等於原值）。 */
+function transformChannel(v, source, target, channel) {
+  const ratio = Math.pow(target.gain[channel] / Math.max(source.gain[channel], 1e-6), 0.85);
+  return clamp255((v - source.ambient[channel] * source.mix) * ratio
+    + target.ambient[channel] * target.mix);
+}
+function applyRelativeLight(rgb, sourcePosition, targetPosition) {
+  const source = lightParams(sourcePosition);
+  const target = lightParams(targetPosition);
+  return {
+    r: transformChannel(rgb.r, source, target, 'r'),
+    g: transformChannel(rgb.g, source, target, 'g'),
+    b: transformChannel(rgb.b, source, target, 'b'),
+  };
+}
+
+/* ---------- 原圖光線推估 ---------- */
+/* 拍攝分鐘數 → 六種光線之一。深夜與清晨前歸夜晚，其餘取時間上最接近者。 */
+function lightIndexForMinutes(minutes) {
+  if (minutes < 270 || minutes >= 1155) return 5; // 04:30 前、19:15 後 = 夜晚
+  let best = 0, bestDistance = Infinity;
+  for (let i = 0; i < 5; i += 1) {
+    const distance = Math.abs(minutes - TIME_LIGHTS[i].minutes);
+    if (distance < bestDistance) { bestDistance = distance; best = i; }
+  }
+  return best;
+}
+
+/* 解析 JPEG EXIF 的 DateTimeOriginal（前端讀 ArrayBuffer，含 TIFF IFD 解析）。
+   成功回傳 { text, minutes }（text 為 EXIF 原字串），沒有或格式不符回傳 null。 */
+function parseExifDateTimeOriginal(buffer) {
+  try {
+    const view = new DataView(buffer);
+    if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return null; // 不是 JPEG
+    let offset = 2;
+    while (offset + 4 <= view.byteLength) {
+      const marker = view.getUint16(offset);
+      if ((marker & 0xff00) !== 0xff00 || marker === 0xffda) break; // 掃描資料開始，之後沒有 EXIF
+      const segmentLength = view.getUint16(offset + 2);
+      if (segmentLength < 2 || offset + 2 + segmentLength > view.byteLength) break;
+      if (marker === 0xffe1 && segmentLength >= 8
+          && view.getUint32(offset + 4) === 0x45786966 // 'Exif'
+          && view.getUint16(offset + 8) === 0x0000) {
+        return readTiffDateTimeOriginal(view, offset + 10, offset + 2 + segmentLength);
+      }
+      offset += 2 + segmentLength;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+function readTiffDateTimeOriginal(view, tiffStart, segmentEnd) {
+  if (tiffStart + 8 > segmentEnd) return null;
+  const byteOrder = view.getUint16(tiffStart);
+  const littleEndian = byteOrder === 0x4949; // 'II'
+  if (!littleEndian && byteOrder !== 0x4d4d) return null; // 'MM'
+  const u16 = (at) => view.getUint16(at, littleEndian);
+  const u32 = (at) => view.getUint32(at, littleEndian);
+  if (u16(tiffStart + 2) !== 42) return null;
+  const typeSizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+  // 讀一個 IFD，回傳 { tag: { type, count, valueAt } }；valueAt 為值本身的檔案位置
+  function readIfd(ifdOffset) {
+    const entries = {};
+    const ifdAt = tiffStart + ifdOffset;
+    if (ifdAt + 2 > segmentEnd) return entries;
+    const count = u16(ifdAt);
+    for (let i = 0; i < count; i += 1) {
+      const entryAt = ifdAt + 2 + i * 12;
+      if (entryAt + 12 > segmentEnd) break;
+      const tag = u16(entryAt);
+      const type = u16(entryAt + 2);
+      const valueCount = u32(entryAt + 4);
+      const totalBytes = (typeSizes[type] || 1) * valueCount;
+      const valueAt = totalBytes <= 4 ? entryAt + 8 : tiffStart + u32(entryAt + 8);
+      entries[tag] = { type, count: valueCount, valueAt };
+    }
+    return entries;
+  }
+  const ifd0 = readIfd(u32(tiffStart + 4));
+  const exifPointer = ifd0[0x8769]; // ExifIFD 指標
+  if (!exifPointer || exifPointer.valueAt + 4 > segmentEnd) return null;
+  const exifIfd = readIfd(u32(exifPointer.valueAt));
+  const dateEntry = exifIfd[0x9003]; // DateTimeOriginal
+  if (!dateEntry || dateEntry.type !== 2 || dateEntry.count < 19) return null;
+  let text = '';
+  for (let i = 0; i < Math.min(dateEntry.count, 32); i += 1) {
+    const at = dateEntry.valueAt + i;
+    if (at >= segmentEnd) break;
+    const code = view.getUint8(at);
+    if (code === 0) break;
+    text += String.fromCharCode(code);
+  }
+  const match = text.match(/^(\d{4}):(\d{2}):(\d{2})[ ]+(\d{2}):(\d{2}):(\d{2})/);
+  if (!match) return null;
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  if (hour > 23 || minute > 59) return null;
+  return { text: text.trim(), minutes: hour * 60 + minute };
+}
+async function readExifEstimate(file) {
+  const name = String(file.name || '').toLowerCase();
+  if (file.type !== 'image/jpeg' && !name.endsWith('.jpg') && !name.endsWith('.jpeg')) return null;
+  let parsed = null;
+  try {
+    parsed = parseExifDateTimeOriginal(await file.arrayBuffer());
+  } catch {
+    parsed = null;
+  }
+  if (!parsed) return null;
+  return {
+    index: lightIndexForMinutes(parsed.minutes),
+    method: 'exif',
+    confidence: '高',
+    detail: 'EXIF 拍攝時間 ' + parsed.text
+      + '。信心程度高，但前提是相機時鐘正確、且不是室內或跨時區拍攝；不對就用下方按鈕修正。',
+  };
+}
+
+/* 無 EXIF 時的影像統計推估：整體平均色藍橘比、亮度、上方區域平均色，
+   與「中性灰在六種光線下會呈現的顏色」逐一比對。場景內容與相機自動
+   白平衡都會干擾，所以信心程度最高只給「中」。pixels 需含 y（0–1）。 */
+function estimateLightFromPixels(pixels) {
+  const meanOf = (list) => {
+    const sum = list.reduce((acc, px) => ({ r: acc.r + px.r, g: acc.g + px.g, b: acc.b + px.b }),
+      { r: 0, g: 0, b: 0 });
+    return { r: sum.r / list.length, g: sum.g / list.length, b: sum.b / list.length };
+  };
+  const luminance = (c) => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+  const logRatio = (top, bottom) => Math.log((top + 8) / (bottom + 8));
+  const mean = meanOf(pixels);
+  const topPixels = pixels.filter((px) => (px.y || 0) < 0.3);
+  const topMean = topPixels.length > 0 ? meanOf(topPixels) : mean;
+  const observed = {
+    blueOrange: logRatio(mean.b, mean.r),
+    greenRed: logRatio(mean.g, mean.r),
+    topBlueOrange: logRatio(topMean.b, topMean.r),
+    brightness: luminance(mean),
+    topBrightness: luminance(topMean),
+  };
+  const scored = TIME_LIGHTS.map((stop, index) => {
+    const params = lightParams(index);
+    // 中性灰 160（上方區域假設較亮，用 190）在這種光線下的預期呈現色
+    const expected = (gray) => ({
+      r: gray * params.gain.r + params.ambient.r * params.mix,
+      g: gray * params.gain.g + params.ambient.g * params.mix,
+      b: gray * params.gain.b + params.ambient.b * params.mix,
+    });
+    const whole = expected(160);
+    const top = expected(190);
+    const distance =
+      2.2 * Math.pow(observed.blueOrange - logRatio(whole.b, whole.r), 2)
+      + 0.9 * Math.pow(observed.greenRed - logRatio(whole.g, whole.r), 2)
+      + 1.1 * Math.pow(observed.topBlueOrange - logRatio(top.b, top.r), 2)
+      + 2.4 * Math.pow((observed.brightness - luminance(whole)) / 0.35, 2)
+      + 0.8 * Math.pow((observed.topBrightness - luminance(top)) / 0.35, 2);
+    return { index, distance };
+  }).sort((a, b) => a.distance - b.distance);
+  const margin = scored[1].distance - scored[0].distance;
+  const confidence = margin > 0.55 ? '中' : '低';
+  const warmth = mean.r >= mean.b ? '偏暖橘' : '偏冷藍';
+  return {
+    index: scored[0].index,
+    method: 'stats',
+    confidence,
+    detail: '這張圖沒有可用的 EXIF 拍攝時間，改看影像統計：整體平均色' + warmth
+      + '（藍/橘比 ' + (mean.b / Math.max(mean.r, 1)).toFixed(2)
+      + '）、平均亮度 ' + Math.round(observed.brightness * 100) + '%、上方區域平均色'
+      + (topMean.r >= topMean.b ? '偏暖' : '偏冷')
+      + '，與六種光線模型比對後最接近「' + TIME_LIGHTS[scored[0].index].name + '」。'
+      + '場景本身的顏色與相機自動白平衡都會干擾統計推估，不準就用下方按鈕修正。',
+  };
+}
+
+function channelRange(pixels) {
+  let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
+  for (const p of pixels) {
+    if (p.r < minR) minR = p.r; if (p.r > maxR) maxR = p.r;
+    if (p.g < minG) minG = p.g; if (p.g > maxG) maxG = p.g;
+    if (p.b < minB) minB = p.b; if (p.b > maxB) maxB = p.b;
+  }
+  const ranges = { r: maxR - minR, g: maxG - minG, b: maxB - minB };
+  const channel = ranges.r >= ranges.g && ranges.r >= ranges.b ? 'r'
+    : ranges.g >= ranges.b ? 'g' : 'b';
+  return { channel, range: ranges[channel] };
+}
+
+function medianCutPalette(pixels, maxColors) {
+  maxColors = maxColors || 8;
+  if (!pixels || pixels.length === 0) return [];
+  let boxes = [pixels];
+  while (boxes.length < maxColors) {
+    let targetIndex = -1, targetScore = 0, targetChannel = 'r';
+    boxes.forEach((box, index) => {
+      if (box.length < 2) return;
+      const { channel, range } = channelRange(box);
+      const score = range * Math.sqrt(box.length);
+      if (range > 0 && score > targetScore) {
+        targetScore = score; targetIndex = index; targetChannel = channel;
+      }
+    });
+    if (targetIndex < 0) break;
+    const box = boxes[targetIndex].slice().sort((a, b) => a[targetChannel] - b[targetChannel]);
+    const mid = Math.floor(box.length / 2);
+    boxes.splice(targetIndex, 1, box.slice(0, mid), box.slice(mid));
+  }
+  const total = pixels.length;
+  let palette = boxes.map((box) => {
+    const sum = box.reduce((acc, p) => ({ r: acc.r + p.r, g: acc.g + p.g, b: acc.b + p.b }), { r: 0, g: 0, b: 0 });
+    return { rgb: { r: sum.r / box.length, g: sum.g / box.length, b: sum.b / box.length }, count: box.length };
+  });
+  // 合併太接近的顏色
+  let merged = true;
+  while (merged && palette.length > 1) {
+    merged = false;
+    outer: for (let i = 0; i < palette.length; i += 1) {
+      for (let j = i + 1; j < palette.length; j += 1) {
+        const a = palette[i].rgb, b = palette[j].rgb;
+        if (Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b) < 26) {
+          const count = palette[i].count + palette[j].count;
+          palette[i] = {
+            rgb: {
+              r: (a.r * palette[i].count + b.r * palette[j].count) / count,
+              g: (a.g * palette[i].count + b.g * palette[j].count) / count,
+              b: (a.b * palette[i].count + b.b * palette[j].count) / count,
+            },
+            count,
+          };
+          palette.splice(j, 1);
+          merged = true;
+          break outer;
+        }
+      }
+    }
+  }
+  // 佔比太小的碎色併入最接近的顏色
+  let tinyMerged = true;
+  while (tinyMerged && palette.length > 1) {
+    tinyMerged = false;
+    const tinyIndex = palette.findIndex((entry) => entry.count / total < 0.015);
+    if (tinyIndex >= 0) {
+      let nearestIndex = -1, nearestDistance = Infinity;
+      palette.forEach((entry, index) => {
+        if (index === tinyIndex) return;
+        const a = palette[tinyIndex].rgb, b = entry.rgb;
+        const distance = Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+        if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
+      });
+      const tiny = palette[tinyIndex], nearest = palette[nearestIndex];
+      const count = tiny.count + nearest.count;
+      palette[nearestIndex] = {
+        rgb: {
+          r: (nearest.rgb.r * nearest.count + tiny.rgb.r * tiny.count) / count,
+          g: (nearest.rgb.g * nearest.count + tiny.rgb.g * tiny.count) / count,
+          b: (nearest.rgb.b * nearest.count + tiny.rgb.b * tiny.count) / count,
+        },
+        count,
+      };
+      palette.splice(tinyIndex, 1);
+      tinyMerged = true;
+    }
+  }
+  palette.sort((a, b) => b.count - a.count);
+  const result = palette.map((entry) => ({
+    hex: rgbToHex(entry.rgb),
+    ratio: Math.round((entry.count / total) * 1000) / 10,
+  }));
+  const sumRatio = result.reduce((acc, s) => acc + s.ratio, 0);
+  if (result.length > 0) {
+    result[0].ratio = Math.round((result[0].ratio + (100 - sumRatio)) * 10) / 10;
+  }
+  return result;
+}
+
+function validateImageFile(file) {
+  if (!file) return '沒有選到檔案，請再試一次。';
+  const name = String(file.name || '').toLowerCase();
+  const typeOk = ALLOWED_TYPES.includes(file.type)
+    || ALLOWED_EXTENSIONS.some((ext) => name.endsWith(ext));
+  if (!typeOk) return '只支援 JPG、PNG、WebP 圖片，請換一張試試。';
+  if (file.size > MAX_FILE_SIZE) {
+    return '圖片太大了（' + (file.size / 1024 / 1024).toFixed(1) + ' MB），請選 10 MB 以內的圖片。';
+  }
+  if (file.size === 0) return '這個檔案是空的，請換一張圖片。';
+  return '';
+}
+
+/* ---------- 介面 ---------- */
+const state = {
+  sourceImage: null,
+  palette: [],
+  sourcePosition: 2, // 推估的原圖光線（六種之一的索引）
+  sourceEstimate: null, // { index, method, confidence, detail }
+  timePosition: 2, // 目標光線滑桿位置（可連續）
+  previewQueued: false,
+};
+let toastTimer;
+function showToast(message) {
+  const toast = $('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+}
+function setError(message) {
+  const box = $('photoError');
+  box.textContent = message || '';
+  box.classList.toggle('show', Boolean(message));
+}
+// file:// 下 navigator.clipboard 可能不可用，退回舊式複製
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    area.remove();
+    return ok;
+  }
+}
+
+function loadImageFromUrl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('圖片讀取失敗，檔案可能已損壞，請換一張試試。'));
+    img.src = url;
+  });
+}
+function samplePixels(img) {
+  const scale = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
+  const width = Math.max(1, Math.round(img.naturalWidth * scale));
+  const height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, width, height);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const totalPixels = width * height;
+  const step = Math.max(1, Math.floor(totalPixels / 20000));
+  const pixels = [];
+  for (let i = 0; i < totalPixels; i += step) {
+    const offset = i * 4;
+    if (data[offset + 3] < 128) continue;
+    pixels.push({
+      r: data[offset], g: data[offset + 1], b: data[offset + 2],
+      y: Math.floor(i / width) / height, // 0 = 最上方，供光線推估看上方區域
+    });
+  }
+  return pixels;
+}
+function makeThumbnail(img) {
+  const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.88);
+}
+
+function analyzeImage(img, imageName, estimate) {
+  const pixels = samplePixels(img);
+  if (pixels.length === 0) {
+    throw new Error('這張圖片幾乎全是透明的，分析不出顏色，請換一張試試。');
+  }
+  state.palette = medianCutPalette(pixels, 8);
+  state.sourceImage = img;
+  // 原圖光線：有 EXIF／範例圖設定就用它，否則用影像統計推估。
+  // 目標滑桿初始位置 = 推估的原圖時間，所以剛載入時預覽 ≈ 原圖。
+  state.sourceEstimate = estimate || estimateLightFromPixels(pixels);
+  state.sourcePosition = state.sourceEstimate.index;
+  state.timePosition = state.sourcePosition;
+  $('photoTimeRange').value = String(state.timePosition);
+  $('photoOriginal').src = makeThumbnail(img);
+  $('photoOriginal').alt = '原圖：' + imageName;
+  $('photoFileInfo').textContent = imageName + '・' + img.naturalWidth + ' × ' + img.naturalHeight
+    + 'px・分析出 ' + state.palette.length + ' 個主要顏色';
+  $('photoWorkspace').hidden = false;
+  renderSourceEstimate();
+  renderTime();
+  showToast('分析完成：推估原圖是「' + TIME_LIGHTS[state.sourcePosition].name
+    + '」光線，拖目標光線滑桿換時間看');
+}
+
+async function handleFile(file) {
+  setError('');
+  const problem = validateImageFile(file);
+  if (problem) { setError(problem); return; }
+  const url = URL.createObjectURL(file);
+  try {
+    const [img, exifEstimate] = await Promise.all([
+      loadImageFromUrl(url),
+      readExifEstimate(file), // JPEG 先讀 EXIF 拍攝時間；沒有就回傳 null，改用影像統計
+    ]);
+    analyzeImage(img, file.name, exifEstimate);
+  } catch (error) {
+    setError(error.message);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function drawSampleImage() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 400);
+  sky.addColorStop(0, '#2f6bff');
+  sky.addColorStop(0.6, '#7ac7f0');
+  sky.addColorStop(1, '#ffe3b3');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 960, 400);
+  ctx.fillStyle = '#ffd43b';
+  ctx.beginPath(); ctx.arc(740, 130, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  [[180, 110, 70], [260, 95, 52], [520, 80, 44]].forEach(([x, y, r]) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.9, y + 8, r * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.fillStyle = '#3d6b4f';
+  ctx.beginPath();
+  ctx.moveTo(0, 400); ctx.lineTo(240, 210); ctx.lineTo(470, 400); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2b4f3a';
+  ctx.beginPath();
+  ctx.moveTo(330, 400); ctx.lineTo(600, 180); ctx.lineTo(860, 400); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f8f5ee';
+  ctx.beginPath();
+  ctx.moveTo(552, 228); ctx.lineTo(600, 180); ctx.lineTo(648, 228); ctx.lineTo(618, 214);
+  ctx.lineTo(600, 232); ctx.lineTo(582, 214); ctx.closePath(); ctx.fill();
+  const sea = ctx.createLinearGradient(0, 400, 0, 640);
+  sea.addColorStop(0, '#1b7f9e');
+  sea.addColorStop(1, '#0d4d66');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, 400, 960, 240);
+  ctx.fillStyle = '#e8b08a';
+  ctx.fillRect(0, 392, 960, 14);
+  ctx.fillStyle = '#b03a48';
+  ctx.beginPath();
+  ctx.moveTo(150, 520); ctx.lineTo(250, 520); ctx.lineTo(228, 552); ctx.lineTo(172, 552);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(200, 512); ctx.lineTo(200, 448); ctx.lineTo(244, 512); ctx.closePath(); ctx.fill();
+  return canvas;
+}
+
+async function handleSample() {
+  setError('');
+  try {
+    const img = await loadImageFromUrl(drawSampleImage().toDataURL('image/png'));
+    // 範例圖是程式繪製的：藍天白雲配暖黃晨光，繪製時就設定原圖光線為早晨。
+    analyzeImage(img, '範例風景圖（程式繪製）.png', {
+      index: 1,
+      method: 'sample',
+      confidence: '高',
+      detail: '範例圖由程式繪製，繪製時設定為早晨光線（藍天白雲、暖黃陽光），所以不用推估。'
+        + '也可以用下方按鈕改成其他時段，看看相對轉換的差別。',
+    });
+  } catch (error) {
+    setError(error.message);
+  }
+}
+
+function renderPreview() {
+  const img = state.sourceImage;
+  if (!img) return;
+  const canvas = $('photoPreview');
+  const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+  const width = Math.max(1, Math.round(img.naturalWidth * scale));
+  const height = Math.max(1, Math.round(img.naturalHeight * scale));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, width, height);
+  // 相對轉換 LUT：原圖光線 → 目標光線，與色票用同一套 transformChannel
+  const source = lightParams(state.sourcePosition);
+  const target = lightParams(state.timePosition);
+  const lut = ['r', 'g', 'b'].map((channel) => {
+    const table = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v += 1) {
+      table[v] = transformChannel(v, source, target, channel);
+    }
+    return table;
+  });
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const data = imageData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = lut[0][data[i]];
+    data[i + 1] = lut[1][data[i + 1]];
+    data[i + 2] = lut[2][data[i + 2]];
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function renderPalette() {
+  const grid = $('photoPalette');
+  grid.innerHTML = '';
+  state.palette.forEach((swatch) => {
+    const nowHex = rgbToHex(applyRelativeLight(hexToRgb(swatch.hex), state.sourcePosition, state.timePosition)).toUpperCase();
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'swatch';
+    card.title = '點我複製換成目標光線後的色碼';
+    const block = document.createElement('span');
+    block.className = 'block';
+    block.style.background = nowHex;
+    const hex = document.createElement('span');
+    hex.className = 'hex';
+    hex.textContent = nowHex;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = '原色 ' + swatch.hex.toUpperCase() + '・佔 ' + swatch.ratio + '%';
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    const fill = document.createElement('span');
+    fill.style.width = Math.max(2, swatch.ratio) + '%';
+    fill.style.background = nowHex;
+    bar.appendChild(fill);
+    card.append(block, hex, meta, bar);
+    card.addEventListener('click', async () => {
+      const ok = await copyText(nowHex);
+      showToast(ok ? '已複製色碼 ' + nowHex : '複製失敗，請手動複製 ' + nowHex);
+    });
+    grid.appendChild(card);
+  });
+}
+
+const SOURCE_METHOD_LABELS = {
+  exif: '依 EXIF 拍攝時間',
+  stats: '依影像色溫推估',
+  sample: '依範例圖設定',
+  manual: '手動修正',
+};
+function renderSourceEstimate() {
+  const estimate = state.sourceEstimate;
+  if (!estimate) return;
+  const name = TIME_LIGHTS[state.sourcePosition].name;
+  $('photoSourceEstimate').textContent = '推估原圖光線：' + name
+    + '（' + (SOURCE_METHOD_LABELS[estimate.method] || '推估')
+    + '，信心程度：' + estimate.confidence + '）';
+  $('photoSourceDetail').textContent = estimate.detail;
+  document.querySelectorAll('#photoSourceTicks button').forEach((tick, index) => {
+    tick.classList.toggle('active', index === state.sourcePosition);
+    tick.setAttribute('aria-pressed', String(index === state.sourcePosition));
+  });
+}
+
+function renderTime() {
+  const info = lightAt(state.timePosition);
+  const sourceName = TIME_LIGHTS[state.sourcePosition].name;
+  $('photoTimeName').textContent = info.name + ' ' + info.clock;
+  $('photoTimeDesc').textContent = info.desc;
+  $('photoPreviewLabel').textContent = Math.abs(state.timePosition - state.sourcePosition) < 0.01
+    ? '預覽：目標與原圖同為' + sourceName + '，幾乎等於原圖'
+    : '預覽：由' + sourceName + '換成' + info.name + '光線';
+  document.querySelectorAll('#photoTimeTicks button').forEach((tick, index) => {
+    tick.classList.toggle('active', index === info.index);
+    tick.setAttribute('aria-pressed', String(index === info.index));
+  });
+  if (!state.previewQueued) {
+    state.previewQueued = true;
+    requestAnimationFrame(() => {
+      state.previewQueued = false;
+      renderPreview();
+      renderPalette();
+    });
+  }
+}
+
+function init() {
+  const drop = $('photoDrop');
+  const input = $('photoInput');
+  const range = $('photoTimeRange');
+  const ticks = $('photoTimeTicks');
+
+  TIME_LIGHTS.forEach((stop, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = stop.name;
+    button.setAttribute('aria-label', '目標光線跳到' + stop.name + ' ' + stop.clock);
+    button.addEventListener('click', () => {
+      state.timePosition = index;
+      range.value = String(index);
+      renderTime();
+    });
+    ticks.appendChild(button);
+  });
+
+  // 原圖光線手動修正：改了立即以新的來源光線重算預覽與色票
+  const sourceTicks = $('photoSourceTicks');
+  TIME_LIGHTS.forEach((stop, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = stop.name;
+    button.setAttribute('aria-label', '原圖光線修正為' + stop.name + ' ' + stop.clock);
+    button.addEventListener('click', () => {
+      state.sourcePosition = index;
+      state.sourceEstimate = {
+        index,
+        method: 'manual',
+        confidence: '由你指定',
+        detail: '已手動把原圖光線修正為「' + stop.name + '」，預覽與色票已用相對轉換重算。'
+          + '把目標滑桿拖回' + stop.name + '，預覽應該幾乎等於原圖。',
+      };
+      renderSourceEstimate();
+      renderTime();
+    });
+    sourceTicks.appendChild(button);
+  });
+
+  drop.addEventListener('click', () => input.click());
+  drop.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      input.click();
+    }
+  });
+  input.addEventListener('change', () => {
+    if (input.files && input.files[0]) handleFile(input.files[0]);
+    input.value = '';
+  });
+  ['dragenter', 'dragover'].forEach((name) => drop.addEventListener(name, (event) => {
+    event.preventDefault();
+    drop.classList.add('dragging');
+  }));
+  ['dragleave', 'drop'].forEach((name) => drop.addEventListener(name, (event) => {
+    event.preventDefault();
+    drop.classList.remove('dragging');
+  }));
+  drop.addEventListener('drop', (event) => {
+    const file = event.dataTransfer && event.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+  ['dragover', 'drop'].forEach((name) => document.addEventListener(name, (event) => {
+    if (!drop.contains(event.target)) event.preventDefault();
+  }));
+
+  $('photoSampleButton').addEventListener('click', handleSample);
+  range.addEventListener('input', () => {
+    state.timePosition = Number(range.value);
+    renderTime();
+  });
+  $('photoDownloadPreview').addEventListener('click', () => {
+    if (!state.sourceImage) {
+      showToast('先上傳圖片或用範例圖，再下載預覽圖');
+      return;
+    }
+    renderPreview();
+    $('photoPreview').toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '光影預覽-' + TIME_LIGHTS[state.sourcePosition].name + '轉' + lightAt(state.timePosition).name + '.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      showToast('預覽圖片已下載');
+    }, 'image/png');
+  });
+
+  handleSample(); // 開頁先載範例圖，打開就能拖滑桿看效果
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

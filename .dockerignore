@@ -1,0 +1,17 @@
+node_modules
+.env
+.git
+.gitignore
+*.zip
+*.tar
+*.tar.gz
+tests
+README.md
+docker-compose.yml
+Dockerfile
+.dockerignore
+coverage
+dist
+build
+npm-debug.log*
+.DS_Store
