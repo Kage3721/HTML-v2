@@ -87,6 +87,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .btn-sm { font-size: .875rem; padding: .32rem .55rem; }
 .btn-primary, .nav-pills .active { color: #fff; background: #6937ca; border-color: #6937ca; }
+.btn-success { color: #fff; background: #15803d; border-color: #15803d; }
+.btn-success:hover, .btn-success:focus-visible { color: #fff; background: #166534; border-color: #166534; }
+.btn-outline-dark { color: var(--ink); }
 .btn-light { color: var(--ink); background: white; border-color: white; }
 .btn-dark, .text-bg-dark { color: white; background: var(--ink); }
 .btn-outline-primary, .nav-pills .nav-link:not(.active) { color: #6937ca; }

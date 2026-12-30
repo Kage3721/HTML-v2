@@ -55,7 +55,7 @@ if (typeof document !== 'undefined') {
     $('currentUser').textContent = loggedIn ? `你好，${state.user.username}` : '';
     $('authButton').classList.toggle('d-none', loggedIn);
     $('logoutButton').classList.toggle('d-none', !loggedIn);
-    // 通知照片調色模組（photo-lab.js）刷新「我的作品」與補存作品
+    // 通知照片調色模組（photo-lab.js）刷新「我的作品」（不自動保存）
     document.dispatchEvent(new CustomEvent('palette-auth-changed', { detail: { user: state.user } }));
   }
 

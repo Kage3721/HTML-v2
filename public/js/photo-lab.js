@@ -443,6 +443,24 @@ if (typeof document !== 'undefined') {
     $('photoLoginButton').classList.toggle('d-none', !showLogin);
   }
 
+  // 保存狀態提示：只有按「儲存到我的作品」才寫入資料庫，
+  // 分析完成、拖滑桿、修正原圖光線、登入都不自動保存。
+  function updateSavePrompt() {
+    const current = photoState.current;
+    if (!current) return;
+    if (!current.savedId) {
+      setSaveStatus(photoState.user
+        ? '尚未保存：調好時間光線後，按「儲存到我的作品」才會存進你的帳號。'
+        : '尚未保存：登入後按「儲存到我的作品」，才會存進你的帳號。');
+      return;
+    }
+    const dirty = Math.round(photoState.timePosition) !== current.savedTimeIndex
+      || Math.round(photoState.sourcePosition) !== current.savedSourceIndex;
+    setSaveStatus(dirty
+      ? '⚠️ 有未保存的變更：資料庫裡還是上次保存的版本，按「儲存到我的作品」才會更新。'
+      : '✅ 已保存到「我的作品」，目前畫面與資料庫裡的版本一致。');
+  }
+
   /* ---------- 圖片載入與分析 ---------- */
   function loadImageFromUrl(url) {
     return new Promise((resolve, reject) => {
@@ -556,7 +574,7 @@ if (typeof document !== 'undefined') {
     renderSource();
     renderTime();
     showToast(`分析完成：${palette.length} 個主要顏色，拖時間滑桿看光線變化`);
-    await saveCurrentAnalysis();
+    updateSavePrompt();
   }
 
   async function handleFile(file) {
@@ -777,7 +795,7 @@ if (typeof document !== 'undefined') {
     const current = photoState.current;
     if (!current) return false;
     if (!photoState.user) {
-      setSaveStatus('分析完成。登入後原圖、調色後預覽圖與色票會存進你的帳號，之後可在「我的作品」重新開啟。', { showLogin: true });
+      setSaveStatus('尚未保存：先登入或註冊帳號，登入後再按一次「儲存到我的作品」才會存進帳號。', { showLogin: true });
       return false;
     }
     const info = PhotoLab.lightAt(photoState.timePosition);
@@ -819,6 +837,8 @@ if (typeof document !== 'undefined') {
         current.savedId = data.analysis.id;
         setSaveStatus(`✅ 已存入「我的作品」：原圖、${info.name}預覽圖與色票都在你的帳號裡。`);
       }
+      current.savedTimeIndex = Math.round(photoState.timePosition);
+      current.savedSourceIndex = Math.round(photoState.sourcePosition);
       await loadHistory();
       return true;
     } catch (error) {
@@ -826,7 +846,7 @@ if (typeof document !== 'undefined') {
         setSaveStatus('分析照常可用；資料庫目前未連接，這件作品還沒存入。啟動 MongoDB 後再按「儲存到我的作品」。');
       } else if (error.status === 401) {
         photoState.user = null;
-        setSaveStatus('登入後作品會存進你的帳號。', { showLogin: true });
+        setSaveStatus('登入狀態已失效，作品尚未保存。重新登入後再按「儲存到我的作品」。', { showLogin: true });
       } else {
         setSaveStatus(`存入資料庫失敗：${error.message}（分析本身不受影響）`);
       }
@@ -897,6 +917,8 @@ if (typeof document !== 'undefined') {
         thumbnail: analysis.thumbnail,
         palette: analysis.palette,
         savedId: analysis.id,
+        savedTimeIndex: analysis.lastTimeIndex ?? 2,
+        savedSourceIndex: analysis.sourceTimeIndex ?? 2,
       };
       photoState.sourceImage = img;
       photoState.timePosition = analysis.lastTimeIndex ?? 2;
@@ -908,7 +930,7 @@ if (typeof document !== 'undefined') {
       $('photoOriginal').alt = `原圖：${analysis.imageName}`;
       $('photoFileInfo').textContent = `${analysis.imageName}・${analysis.imageWidth} × ${analysis.imageHeight}px・${analysis.palette.length} 個主要顏色（我的作品，預覽用縮圖）`;
       $('photoWorkspace').classList.remove('d-none');
-      setSaveStatus('✅ 這是你帳號裡保存的作品，拖滑桿可繼續看不同時間的光線，按儲存會更新預覽圖。');
+      updateSavePrompt();
       renderSource();
       renderTime();
       $('photoLab').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -926,9 +948,8 @@ if (typeof document !== 'undefined') {
       photoState.user = null;
     }
     await loadHistory();
-    if (photoState.user && photoState.current && !photoState.current.savedId) {
-      await saveCurrentAnalysis();
-    }
+    // 登入後不自動保存：有未保存作品時提示使用者自己按保存
+    if (photoState.current) updateSavePrompt();
   }
 
   /* ---------- 事件接線 ---------- */
@@ -971,25 +992,11 @@ if (typeof document !== 'undefined') {
     range.addEventListener('input', () => {
       photoState.timePosition = Number(range.value);
       renderTime();
+      updateSavePrompt();
     });
-    range.addEventListener('change', async () => {
-      const current = photoState.current;
-      if (!current || !current.savedId || !photoState.user) return;
-      try {
-        if (!photoState.csrfToken) await api('/api/csrf-token');
-        await api(`/api/photo-analyses/${current.savedId}/time`, {
-          method: 'PATCH',
-          body: {
-            lastTimeIndex: Math.round(photoState.timePosition),
-            previewThumbnail: makePreviewThumbnail(),
-            sourceTimeIndex: Math.round(photoState.sourcePosition),
-            sourceMethod: photoState.sourceMethod,
-            sourceConfidence: photoState.sourceConfidence,
-          },
-        });
-      } catch {
-        // 記不住滑桿位置不影響使用，靜默略過
-      }
+    range.addEventListener('change', () => {
+      // 放開滑桿不寫入資料庫，只更新未保存提示
+      updateSavePrompt();
     });
     document.querySelectorAll('.photo-time-tick').forEach((tick, index) => {
       tick.addEventListener('click', () => {
@@ -1012,29 +1019,14 @@ if (typeof document !== 'undefined') {
         }
         renderSource();
         renderTime();
-        const current = photoState.current;
-        if (current && current.savedId && photoState.user) {
-          try {
-            if (!photoState.csrfToken) await api('/api/csrf-token');
-            await api(`/api/photo-analyses/${current.savedId}/time`, {
-              method: 'PATCH',
-              body: {
-                lastTimeIndex: Math.round(photoState.timePosition),
-                previewThumbnail: makePreviewThumbnail(),
-                sourceTimeIndex: index,
-                sourceMethod: 'manual',
-                sourceConfidence: 100,
-              },
-            });
-          } catch { /* 存不進去不影響預覽 */ }
-        }
+        updateSavePrompt();
       });
     });
 
     $('photoSaveWork').addEventListener('click', async () => {
       if (!photoState.current) return;
       if (!photoState.user) {
-        setSaveStatus('先登入或註冊帳號，作品就會存進你的帳號。', { showLogin: true });
+        setSaveStatus('作品尚未保存：先登入或註冊帳號，登入後再按一次「儲存到我的作品」。', { showLogin: true });
         $('authButton').click();
         return;
       }
@@ -1072,7 +1064,7 @@ if (typeof document !== 'undefined') {
       }
     });
 
-    // app.js 登入狀態改變時通知這裡刷新歷史與補存
+    // app.js 登入狀態改變時通知這裡刷新歷史（不自動保存）
     document.addEventListener('palette-auth-changed', refreshSession);
     refreshSession();
   }
