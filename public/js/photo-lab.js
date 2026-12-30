@@ -776,42 +776,6 @@ if (typeof document !== 'undefined') {
     $('photoTimeName').textContent = `${info.name} ${info.clock}`;
     $('photoTimeDesc').textContent = info.desc;
     $('photoPreviewLabel').textContent = `預覽：${info.name}光線下`;
-    // 老師建議的滾輪改時間：滑鼠在預覽/原圖對照區滾動滾輪，時間連續移動、
-    // 圖片與色票同步變色（GSAP 平滑過渡）；只在圖片區攔截，離開後頁面正常捲動。
-    // 滾輪只改畫面時間，不寫入資料庫（未保存提示照常）。
-    let wheelTween = null;
-    const compareArea = $('photoCompareArea');
-    if (compareArea) {
-      compareArea.addEventListener('wheel', (event) => {
-        if (!photoState.current) return;
-        event.preventDefault();
-        const unit = event.deltaMode === 1 ? 16 : 1; // 行模式換算成像素
-        const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
-        const target = Math.max(0, Math.min(5, photoState.timePosition + delta * 0.0025));
-        const reduced = document.body.classList.contains('reduced-motion');
-        if (window.gsap && !reduced) {
-          if (wheelTween) wheelTween.kill();
-          const proxy = { value: photoState.timePosition };
-          wheelTween = window.gsap.to(proxy, {
-            value: target,
-            duration: 0.45,
-            ease: 'power2.out',
-            onUpdate() {
-              photoState.timePosition = proxy.value;
-              range.value = String(proxy.value);
-              renderTime();
-              updateSavePrompt();
-            },
-          });
-        } else {
-          photoState.timePosition = target;
-          range.value = String(target);
-          renderTime();
-          updateSavePrompt();
-        }
-      }, { passive: false });
-    }
-
     document.querySelectorAll('.photo-time-tick').forEach((tick, index) => {
       tick.classList.toggle('active', index === info.index);
       tick.setAttribute('aria-pressed', String(index === info.index));
@@ -1043,11 +1007,53 @@ if (typeof document !== 'undefined') {
     $('photoSampleButton').addEventListener('click', handleSample);
 
     const range = $('photoTimeRange');
+    let wheelTween = null;
+    let wheelTarget = null; // 連續滾輪時累積目標，避免每格都從半路重算
     range.addEventListener('input', () => {
+      if (wheelTween) wheelTween.kill();
+      wheelTarget = null;
       photoState.timePosition = Number(range.value);
       renderTime();
       updateSavePrompt();
     });
+    // 老師建議的滾輪改時間：滑鼠在預覽/原圖對照區滾動滾輪，時間連續移動、
+    // 圖片與色票同步變色（GSAP 平滑過渡）；只在圖片區攔截，離開後頁面正常捲動。
+    // 滾輪只改畫面時間，不寫入資料庫（未保存提示照常）。
+    // 注意：只能在 init 綁一次（4.0.4 誤放在 renderTime 裡，每次 render 都重複綁定，
+    // 且引用了不在該作用域的 range 變數，滾輪一觸發就 ReferenceError、完全沒有效果）。
+    const compareArea = $('photoCompareArea');
+    if (compareArea) {
+      compareArea.addEventListener('wheel', (event) => {
+        if (!photoState.current) return;
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 16 : 1; // 行模式換算成像素
+        const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
+        const base = wheelTarget === null ? photoState.timePosition : wheelTarget;
+        const target = Math.max(0, Math.min(5, base + delta * 0.0025));
+        wheelTarget = target;
+        const apply = (value) => {
+          photoState.timePosition = value;
+          range.value = String(value);
+          renderTime();
+          updateSavePrompt();
+        };
+        const reduced = document.body.classList.contains('reduced-motion');
+        if (window.gsap && !reduced) {
+          if (wheelTween) wheelTween.kill();
+          const proxy = { value: photoState.timePosition };
+          wheelTween = window.gsap.to(proxy, {
+            value: target,
+            duration: 0.45,
+            ease: 'power2.out',
+            onUpdate() { apply(proxy.value); },
+            onComplete() { wheelTarget = null; },
+          });
+        } else {
+          wheelTarget = null;
+          apply(target);
+        }
+      }, { passive: false });
+    }
     range.addEventListener('change', () => {
       // 放開滑桿不寫入資料庫，只更新未保存提示
       updateSavePrompt();

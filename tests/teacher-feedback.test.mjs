@@ -22,6 +22,20 @@ assert.ok(photoLab.includes('{ passive: false }'), 'wheel 以 passive:false 註�
 assert.ok(photoLab.includes('event.preventDefault()'), '圖片區內攔截頁面捲動');
 assert.ok(photoLab.includes('window.gsap.to(proxy'), '滾輪改時間用 GSAP 平滑過渡');
 assert.ok(photoLab.includes('updateSavePrompt()'), '滾輪改時間更新未保存提示（不自動保存）');
+// 4.0.5 回歸：滾輪只能綁一次且必須在 init 作用域（range 變數在那裡定義）。
+// 4.0.4 誤把綁定寫進 renderTime：每次 render 重複綁定，且引用不在作用域的
+// range，實測滾輪觸發 ReferenceError、滑桿完全不動（接線測試卻全過）。
+assert.equal(photoLab.split("addEventListener('wheel'").length - 1, 1,
+  'wheel listener 只綁一次');
+const renderTimeBody = photoLab.slice(
+  photoLab.indexOf('function renderTime()'),
+  photoLab.indexOf('/* ---------- 存入資料庫與歷史 ---------- */'),
+);
+assert.ok(!renderTimeBody.includes("addEventListener('wheel'"),
+  'renderTime 內不可綁 wheel（會重複綁定且 range 不在作用域）');
+assert.ok(photoLab.indexOf("addEventListener('wheel'")
+  > photoLab.indexOf("const range = $('photoTimeRange')"),
+  'wheel 綁定在 range 定義之後的 init 作用域');
 console.log('✓ wheel-over-preview changes time with GSAP smoothing');
 
 // 資料庫動態區塊：標題、統計容器、Vue 統計 app、保存後捲動與 toast

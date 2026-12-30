@@ -23,5 +23,5 @@
     "test": "node tests/api.test.mjs && node tests/sw-update.test.mjs && node tests/save-behavior.test.mjs && node tests/teacher-feedback.test.mjs"
   },
   "type": "commonjs",
-  "version": "4.0.4"
+  "version": "4.0.5"
 }
