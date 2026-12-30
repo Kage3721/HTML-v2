@@ -20,8 +20,8 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node tests/api.test.mjs && node tests/sw-update.test.mjs && node tests/save-behavior.test.mjs"
+    "test": "node tests/api.test.mjs && node tests/sw-update.test.mjs && node tests/save-behavior.test.mjs && node tests/teacher-feedback.test.mjs"
   },
   "type": "commonjs",
-  "version": "4.0.3"
+  "version": "4.0.4"
 }

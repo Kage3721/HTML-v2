@@ -156,13 +156,13 @@ if (typeof document !== 'undefined') {
     motionContext = gsap.context(() => {
       gsap.from('.hero-animate', { y: 24, opacity: 0, duration: 0.65, stagger: 0.1, ease: 'power2.out' });
       gsap.to('.parallax-layer', {
-        y: (index) => [100, -70, 45][index],
+        y: (index) => [160, -110, 70][index],
         scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
       });
       document.querySelectorAll('.reveal').forEach((element) => {
         gsap.from(element, {
-          y: 20, duration: 0.55, ease: 'power2.out',
-          scrollTrigger: { trigger: element, start: 'top 90%', once: true },
+          y: 44, opacity: 0, duration: 0.75, ease: 'power2.out',
+          scrollTrigger: { trigger: element, start: 'top 92%', once: true },
         });
       });
     });

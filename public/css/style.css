@@ -301,3 +301,29 @@ section[id] { scroll-margin-top: 4.8rem; }
 }
 
 .photo-source-box { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 1rem; padding: 1rem; }
+
+
+/* 老師回饋（4.0.4）：滾輪改時間提示與資料庫動態區塊 */
+.wheel-time-hint {
+  background: linear-gradient(90deg, #fff7e6, #ffe9f3);
+  border: 1px dashed #d97706;
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 0.75rem;
+}
+.wheel-time-area { cursor: ns-resize; }
+.wheel-time-area .photo-img { transition: box-shadow 0.2s ease; }
+.wheel-time-area:hover .photo-img { box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.55); }
+.db-dynamic-box {
+  border: 2px solid #7c5cd6;
+  border-radius: 18px;
+  padding: 1.25rem;
+  background: linear-gradient(180deg, rgba(124, 92, 214, 0.08), rgba(124, 92, 214, 0.02));
+}
+.db-stat-card .admin-stat-number { font-size: 1.6rem; }
+@keyframes work-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.work-card-enter { animation: work-card-in 0.5s ease both; }
+body.reduced-motion .work-card-enter { animation: none; }

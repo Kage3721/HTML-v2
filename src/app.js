@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const authRoutes = require('./routes/auth');
 const photoAnalysisRoutes = require('./routes/photoAnalyses');
 const adminRoutes = require('./routes/admin');
+const statsRoutes = require('./routes/stats');
 const { issueCsrfToken } = require('./middleware/security');
 
 function createApp() {
@@ -80,6 +81,7 @@ function createApp() {
   });
   app.get('/api/csrf-token', (req, res) => res.json({ csrfToken: issueCsrfToken(req) }));
   app.use('/api/auth', authLimiter, authRoutes);
+  app.use('/api/stats', statsRoutes);
   app.use('/api/photo-analyses', photoAnalysisRoutes);
   app.use('/api/admin', adminRoutes);
 

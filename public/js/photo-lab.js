@@ -776,6 +776,42 @@ if (typeof document !== 'undefined') {
     $('photoTimeName').textContent = `${info.name} ${info.clock}`;
     $('photoTimeDesc').textContent = info.desc;
     $('photoPreviewLabel').textContent = `預覽：${info.name}光線下`;
+    // 老師建議的滾輪改時間：滑鼠在預覽/原圖對照區滾動滾輪，時間連續移動、
+    // 圖片與色票同步變色（GSAP 平滑過渡）；只在圖片區攔截，離開後頁面正常捲動。
+    // 滾輪只改畫面時間，不寫入資料庫（未保存提示照常）。
+    let wheelTween = null;
+    const compareArea = $('photoCompareArea');
+    if (compareArea) {
+      compareArea.addEventListener('wheel', (event) => {
+        if (!photoState.current) return;
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 16 : 1; // 行模式換算成像素
+        const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
+        const target = Math.max(0, Math.min(5, photoState.timePosition + delta * 0.0025));
+        const reduced = document.body.classList.contains('reduced-motion');
+        if (window.gsap && !reduced) {
+          if (wheelTween) wheelTween.kill();
+          const proxy = { value: photoState.timePosition };
+          wheelTween = window.gsap.to(proxy, {
+            value: target,
+            duration: 0.45,
+            ease: 'power2.out',
+            onUpdate() {
+              photoState.timePosition = proxy.value;
+              range.value = String(proxy.value);
+              renderTime();
+              updateSavePrompt();
+            },
+          });
+        } else {
+          photoState.timePosition = target;
+          range.value = String(target);
+          renderTime();
+          updateSavePrompt();
+        }
+      }, { passive: false });
+    }
+
     document.querySelectorAll('.photo-time-tick').forEach((tick, index) => {
       tick.classList.toggle('active', index === info.index);
       tick.setAttribute('aria-pressed', String(index === info.index));
@@ -840,6 +876,10 @@ if (typeof document !== 'undefined') {
       current.savedTimeIndex = Math.round(photoState.timePosition);
       current.savedSourceIndex = Math.round(photoState.sourcePosition);
       await loadHistory();
+      loadStats();
+      // 保存後捲到資料庫動態區塊，讓使用者親眼看到卡片即時新增（不重新整理）
+      const reduced = document.body.classList.contains('reduced-motion');
+      $('myWorks').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
       return true;
     } catch (error) {
       if (error.status === 503) {
@@ -861,6 +901,7 @@ if (typeof document !== 'undefined') {
       await api(`/api/photo-analyses/${analysis.id}`, { method: 'DELETE' });
       showToast('作品已刪除');
       await loadHistory();
+      loadStats();
     } catch (error) {
       showToast(error.message);
     }
@@ -940,6 +981,18 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  // 資料庫動態內容統計：公開唯讀 API，只回總數（未登入也看得到資料庫在運作）
+  async function loadStats() {
+    try {
+      const stats = await api('/api/stats');
+      if (window.PaletteVue) window.PaletteVue.setStats(stats);
+    } catch {
+      if (window.PaletteVue) {
+        window.PaletteVue.setStats({ database: 'disconnected', userCount: null, workCount: null });
+      }
+    }
+  }
+
   async function refreshSession() {
     try {
       const me = await api('/api/auth/me');
@@ -948,6 +1001,7 @@ if (typeof document !== 'undefined') {
       photoState.user = null;
     }
     await loadHistory();
+    loadStats();
     // 登入後不自動保存：有未保存作品時提示使用者自己按保存
     if (photoState.current) updateSavePrompt();
   }
@@ -1030,7 +1084,7 @@ if (typeof document !== 'undefined') {
         $('authButton').click();
         return;
       }
-      if (await saveCurrentAnalysis()) showToast('作品已保存到你的帳號');
+      if (await saveCurrentAnalysis()) showToast('✅ 已存入 MongoDB，下方「資料庫動態內容」列表已即時更新');
     });
     $('photoLoginButton').addEventListener('click', () => $('authButton').click());
     $('photoRefreshHistory').addEventListener('click', refreshSession);

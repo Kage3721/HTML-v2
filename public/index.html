@@ -6,7 +6,7 @@
   <meta name="description" content="光影調色實驗室：上傳圖片自動分析色票，拖時間滑桿預覽清晨到夜晚不同光線下的顏色，登入後把原圖、調色後預覽圖與色票存進自己的帳號。">
   <title>光影調色實驗室｜圖片色票 × 時間光線預覽</title>
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
-  <link href="css/style.css?v=15" rel="stylesheet">
+  <link href="css/style.css?v=16" rel="stylesheet">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#171321">
   <meta name="mobile-web-app-capable" content="yes">
@@ -26,7 +26,7 @@
       <div class="navbar-collapse" id="mainNav">
         <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
           <li class="nav-item"><a class="nav-link" href="#photoLab">照片調色</a></li>
-          <li class="nav-item"><a class="nav-link" href="#myWorks">我的作品</a></li>
+          <li class="nav-item"><a class="nav-link" href="#myWorks">資料庫動態內容</a></li>
           <li class="nav-item d-none" id="adminNavItem"><a class="nav-link" href="#adminPanel">🛡️ 管理員</a></li>
           <li class="nav-item"><button class="btn btn-outline-info btn-sm d-none" id="installButton" type="button">📲 安裝到主畫面</button></li>
           <li class="nav-item"><button class="btn btn-outline-light btn-sm" id="motionToggle" type="button">減少動態：關</button></li>
@@ -65,7 +65,7 @@
         <div class="section-heading reveal">
           <p class="eyebrow">PHOTO PALETTE × TIME OF DAY</p>
           <h2>🖼️ 圖片色票分析 × 時間光線預覽</h2>
-          <p>上傳一張圖，系統自動分析出 5–8 個主要顏色與比例；拖下面的時間滑桿，圖片和色票會同步換成清晨到夜晚的光線。調好後按「儲存到我的作品」，原圖縮圖、調色後預覽圖與色票才會存進你的帳號（不會自動保存），可從「我的作品」重新開啟。</p>
+          <p>上傳一張圖，系統自動分析出 5–8 個主要顏色與比例；拖下面的時間滑桿，或把滑鼠放在預覽圖片上滾動滾輪，圖片和色票會同步換成清晨到夜晚的光線。調好後按「儲存到我的作品」，原圖縮圖、調色後預覽圖與色票才會存進你的帳號（不會自動保存），可從「我的作品」重新開啟。</p>
         </div>
 
         <div class="card lab-card reveal">
@@ -83,7 +83,8 @@
 
             <div class="d-none" id="photoWorkspace">
               <p class="small text-muted mt-4 mb-2" id="photoFileInfo" role="status"></p>
-              <div class="row g-3">
+              <p class="wheel-time-hint" id="photoWheelHint">🖱️ 把滑鼠放在下方圖片上，<strong>滾動滑鼠滾輪就能改變時間光線</strong>（往下滾往夜晚、往上滾往清晨）；也可以拖下方滑桿。手機請用滑桿。</p>
+              <div class="row g-3 wheel-time-area" id="photoCompareArea" title="在圖片上滾動滑鼠滾輪，改變時間光線">
                 <figure class="col-md-6 photo-figure">
                   <img class="photo-img" id="photoOriginal" alt="原圖">
                   <figcaption>原圖</figcaption>
@@ -138,12 +139,17 @@
           </div>
         </div>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 reveal" id="myWorks">
-          <h3 class="h5 fw-bold mb-0">🗂️ 我的作品（VueJS 連結資料庫）</h3>
-          <button class="btn btn-outline-primary btn-sm action-button" id="photoRefreshHistory" type="button">重新整理我的作品</button>
+        <div class="db-dynamic-box mt-5 reveal" id="myWorks">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h3 class="h4 fw-bold mb-0">🗄️ 資料庫動態內容（VueJS 連結 MongoDB）</h3>
+            <button class="btn btn-outline-primary btn-sm action-button" id="photoRefreshHistory" type="button">重新整理</button>
+          </div>
+          <p class="mt-2 mb-3">這一區的數字與作品卡片都不是寫死的：頁面用 <strong>VueJS</strong> 即時向後端 API 讀取 <strong>MongoDB 資料庫</strong>渲染。保存一件作品後不用重新整理，下方列表會立刻多出一張卡片、作品總數也會跟著變。統計數字公開顯示，但作品本身只有擁有者本人看得到。</p>
+          <div class="row g-3" id="dbStats"></div>
+          <h4 class="h5 fw-bold mt-4 mb-0">🗂️ 我的作品（登入後即時從資料庫載入）</h4>
+          <div class="alert alert-info mt-3" id="photoHistoryMessage" role="status">登入後，你保存的原圖、調色後預覽圖與色票會即時出現在這裡，每個帳號只看得到自己的作品，點一下就能重新開啟。</div>
+          <div class="row g-4 mt-1" id="photoHistoryList"></div>
         </div>
-        <div class="alert alert-info mt-3" id="photoHistoryMessage" role="status">登入後，你保存的原圖、調色後預覽圖與色票會出現在這裡，每個帳號只看得到自己的作品，點一下就能重新開啟。</div>
-        <div class="row g-4 mt-1" id="photoHistoryList"></div>
       </div>
     </section>
 
@@ -262,9 +268,9 @@
   <script src="vendor/gsap.min.js" defer></script>
   <script src="vendor/ScrollTrigger.min.js" defer></script>
   <script src="vendor/vue.global.prod.js" defer></script>
-  <script src="js/vue-dynamic.js?v=15" defer></script>
-  <script src="js/app.js?v=15" defer></script>
-  <script src="js/photo-lab.js?v=15" defer></script>
-  <script src="js/admin.js?v=15" defer></script>
+  <script src="js/vue-dynamic.js?v=16" defer></script>
+  <script src="js/app.js?v=16" defer></script>
+  <script src="js/photo-lab.js?v=16" defer></script>
+  <script src="js/admin.js?v=16" defer></script>
 </body>
 </html>

@@ -73,7 +73,7 @@ if (typeof document !== 'undefined' && typeof Vue !== 'undefined') {
       }
     }
     return h('div', { class: 'col-md-6 col-xl-4', key: analysis.id }, [
-      h('article', { class: 'card photo-history-card' }, [
+      h('article', { class: 'card photo-history-card work-card-enter' }, [
         figures.length ? h('div', { class: 'photo-history-figures' }, figures) : null,
         h('div', { class: 'photo-history-strip' },
           analysis.palette.map((swatch) => h('span', {
@@ -108,11 +108,36 @@ if (typeof document !== 'undefined' && typeof Vue !== 'undefined') {
     },
   });
 
+  /* ---------- 資料庫統計 Vue app（公開唯讀，來自 GET /api/stats） ---------- */
+  const statsState = reactive({ database: 'loading', userCount: null, workCount: null });
+  const statsApp = createApp({
+    setup() {
+      return () => {
+        const connected = statsState.database === 'connected';
+        const cards = [
+          ['資料庫狀態', statsState.database === 'loading' ? '讀取中…' : connected ? '✅ MongoDB 已連接' : '⚠️ 尚未連接'],
+          ['帳號總數（users 資料表）', connected ? String(statsState.userCount) : '–'],
+          ['作品總數（photoanalyses 資料表）', connected ? String(statsState.workCount) : '–'],
+        ];
+        return cards.map(([label, value]) => h('div', { class: 'col-md-4', key: label }, [
+          h('div', { class: 'card lab-card text-center h-100 db-stat-card' }, [
+            h('div', { class: 'card-body' }, [
+              h('div', { class: 'admin-stat-number' }, value),
+              h('div', { class: 'small text-muted' }, label),
+            ]),
+          ]),
+        ]));
+      };
+    },
+  });
+
   function mountVueDynamic() {
     const paletteEl = document.getElementById('photoPalette');
     if (paletteEl) paletteApp.mount(paletteEl);
     const worksEl = document.getElementById('photoHistoryList');
     if (worksEl) worksApp.mount(worksEl);
+    const statsEl = document.getElementById('dbStats');
+    if (statsEl) statsApp.mount(statsEl);
   }
 
   // 供 photo-lab.js 餵資料：色票與作品列表都走 Vue 資料流渲染
@@ -120,6 +145,11 @@ if (typeof document !== 'undefined' && typeof Vue !== 'undefined') {
     setPalette(items, onCopy) {
       paletteState.items = items;
       paletteCopyHandler = onCopy;
+    },
+    setStats(stats) {
+      statsState.database = stats.database;
+      statsState.userCount = stats.userCount;
+      statsState.workCount = stats.workCount;
     },
     setWorks(works, timeLights, handlers) {
       worksState.works = works;
